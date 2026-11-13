@@ -1,0 +1,24 @@
+# EfficientNet-B0 fine-tuned (epoch 3) - source-holdout
+
+Samples: 5577
+Accuracy: 0.9225 [95% CI: 0.9152, 0.9294]
+Macro F1: 0.9128
+
+              precision    recall  f1-score   support
+
+   NoDifetto     0.9975    0.9738    0.9855      1644
+    Difetto1     0.8957    0.9338    0.9143      2023
+    Difetto2     0.9492    0.9522    0.9507       962
+    Difetto4     0.8229    0.7795    0.8007       948
+
+    accuracy                         0.9225      5577
+   macro avg     0.9163    0.9098    0.9128      5577
+weighted avg     0.9226    0.9225    0.9223      5577
+
+Confusion matrix (rows=true, cols=pred):
+  [1601, 0, 2, 41]
+  [4, 1889, 44, 86]
+  [0, 14, 916, 32]
+  [0, 206, 3, 739]
+
+Classes order: ['NoDifetto', 'Difetto1', 'Difetto2', 'Difetto4']

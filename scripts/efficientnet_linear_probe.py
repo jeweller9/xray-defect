@@ -143,7 +143,7 @@ def main():
 
     print("\nTraining LogisticRegression...", flush=True)
     t0 = time.time()
-    clf = LogisticRegression(C=1.0, max_iter=2000, class_weight="balanced", n_jobs=-1)
+    clf = LogisticRegression(C=1.0, max_iter=2000, class_weight="balanced")
     clf.fit(X_tr_s, y_tr)
     print(f"  trained in {time.time() - t0:.1f}s", flush=True)
 

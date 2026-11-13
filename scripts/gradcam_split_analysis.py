@@ -158,6 +158,7 @@ def main():
         "total_d4_to_d1": len(d4_to_d1),
         "edge_focus": stats_of(edge_group),
         "center_focus": stats_of(center_group),
+        "raw_center_masses": [float(p[3]) for p in all_panels],
     }
     print("\n=== Stats ===")
     print(json.dumps(result, indent=2))

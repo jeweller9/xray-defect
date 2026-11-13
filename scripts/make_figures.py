@@ -277,18 +277,15 @@ def fig5_gradcam_attention():
     fig, ax = plt.subplots(figsize=(10, 5))
     threshold = stats["threshold"]
 
-    # Simulate distributions from mean/std (we don't have raw values saved,
-    # only aggregate stats - draw distributions from mean/std for visualization)
-    rng = np.random.default_rng(0)
     n_edge = stats["edge_focus"]["n"]
     n_center = stats["center_focus"]["n"]
     mu_e = stats["edge_focus"]["center_mass_mean"]
-    sd_e = stats["edge_focus"]["center_mass_std"]
     mu_c = stats["center_focus"]["center_mass_mean"]
-    sd_c = stats["center_focus"]["center_mass_std"]
-
-    edge = np.clip(rng.normal(mu_e, sd_e, n_edge), 0, 1)
-    center = np.clip(rng.normal(mu_c, sd_c, n_center), 0, 1)
+    
+    # Use actual raw values
+    raw = stats.get("raw_center_masses", [])
+    edge = [v for v in raw if v < threshold]
+    center = [v for v in raw if v >= threshold]
 
     bins = np.linspace(0, 1, 26)
     ax.hist(edge, bins=bins, alpha=0.75, color="#d62728",
