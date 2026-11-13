@@ -72,3 +72,21 @@ def get_device() -> str:
     if torch.cuda.is_available():
         return "cuda"
     return "cpu"
+
+
+def freeze_backbone_batchnorm(model: nn.Module) -> None:
+    """Force all BatchNorm2d in backbone into eval mode.
+
+    Must be called AFTER model.train() in each epoch. Without this,
+    BN running stats update even when requires_grad=False, changing
+    the features the head sees and effectively leaking train statistics.
+    """
+    for m in model.features.modules():
+        if isinstance(m, nn.BatchNorm2d):
+            m.eval()
+
+
+def set_train_mode(model: nn.Module) -> None:
+    """Set model.train() but keep backbone BatchNorm in eval mode."""
+    model.train()
+    freeze_backbone_batchnorm(model)

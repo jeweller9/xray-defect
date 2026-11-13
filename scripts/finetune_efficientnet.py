@@ -36,7 +36,8 @@ from src.eval import (
     CLASSES, CLS_TO_IDX, HOLDOUT_SOURCES,
     load_items, source_holdout_indices, evaluate, save_report,
 )
-from src.models import build_efficientnet_b0, compute_class_weights, get_device
+from src.models import (build_efficientnet_b0, compute_class_weights, get_device,
+                        set_train_mode)
 
 
 # --------------------------- Dataset ---------------------------
@@ -108,7 +109,7 @@ def set_seed(seed: int):
 
 
 def train_one_epoch(model, loader, criterion, optimizer, device):
-    model.train()
+    set_train_mode(model)
     running_loss = 0.0
     n_correct = 0
     n_total = 0
