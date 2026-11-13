@@ -6,6 +6,7 @@ Pipeline:
 3. Train LogisticRegression on cached features.
 4. Report accuracy + bootstrap CI, compare with classical baseline (0.5422).
 """
+
 import json
 import time
 from pathlib import Path
@@ -84,12 +85,15 @@ def extract_features(split, model, transform):
                 done = (i + 1) * BATCH_SIZE
                 rate = done / elapsed
                 eta = (len(items) - done) / rate if rate > 0 else 0
-                print(f"  batch {i+1}/{len(dl)} ({done}/{len(items)}) "
-                      f"{elapsed:.0f}s, ETA {eta:.0f}s", flush=True)
+                print(
+                    f"  batch {i + 1}/{len(dl)} ({done}/{len(items)}) "
+                    f"{elapsed:.0f}s, ETA {eta:.0f}s",
+                    flush=True,
+                )
 
     X = np.concatenate(feats, axis=0)
     y = np.concatenate(labels, axis=0)
-    print(f"  extracted {X.shape} in {time.time()-t0:.1f}s", flush=True)
+    print(f"  extracted {X.shape} in {time.time() - t0:.1f}s", flush=True)
 
     np.savez_compressed(cache_path, X=X, y=y)
     print(f"  cached to {cache_path}", flush=True)
@@ -101,7 +105,11 @@ def bootstrap_ci(y_true, y_pred, n_boot=1000, alpha=0.05, seed=42):
     n = len(correct)
     rng = np.random.default_rng(seed)
     accs = np.array([correct[rng.integers(0, n, n)].mean() for _ in range(n_boot)])
-    return correct.mean(), np.percentile(accs, 100*alpha/2), np.percentile(accs, 100*(1-alpha/2))
+    return (
+        correct.mean(),
+        np.percentile(accs, 100 * alpha / 2),
+        np.percentile(accs, 100 * (1 - alpha / 2)),
+    )
 
 
 def main():
@@ -114,11 +122,13 @@ def main():
     n_params = sum(p.numel() for p in model.parameters())
     print(f"  parameters: {n_params:,}", flush=True)
 
-    transform = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-    ])
+    transform = transforms.Compose(
+        [
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+        ]
+    )
 
     print("\nExtracting train features...", flush=True)
     X_tr, y_tr = extract_features("train", model, transform)
@@ -135,7 +145,7 @@ def main():
     t0 = time.time()
     clf = LogisticRegression(C=1.0, max_iter=2000, class_weight="balanced", n_jobs=-1)
     clf.fit(X_tr_s, y_tr)
-    print(f"  trained in {time.time()-t0:.1f}s", flush=True)
+    print(f"  trained in {time.time() - t0:.1f}s", flush=True)
 
     print("\nEvaluating on val...", flush=True)
     y_pred = clf.predict(X_va_s)
@@ -159,14 +169,18 @@ def main():
         f.write(f"Classes order: {CLASSES}\n")
         f.write(f"Accuracy = {acc:.4f} [95% CI: {lo:.4f}, {hi:.4f}]\n")
 
-    joblib.dump({"scaler": scaler, "clf": clf, "classes": CLASSES},
-                "models/efficientnet_b0_linear_probe.joblib")
-    print("\nSaved: reports/efficientnet_linear_probe_val.txt, models/efficientnet_b0_linear_probe.joblib")
+    joblib.dump(
+        {"scaler": scaler, "clf": clf, "classes": CLASSES},
+        "models/efficientnet_b0_linear_probe.joblib",
+    )
+    print(
+        "\nSaved: reports/efficientnet_linear_probe_val.txt, models/efficientnet_b0_linear_probe.joblib"
+    )
 
     print("\n=== Comparison with classical baseline ===")
-    print(f"Classical (HOG+SVM):  0.5422 [0.5297, 0.5543]")
-    print(f"EfficientNet-B0 LP:   {acc:.4f} [{lo:.4f}, {hi:.4f}]")
-    print(f"Delta:                {acc - 0.5422:+.4f}")
+    print(f"Classical (HOG+SVM): 0.5422 [0.5297, 0.5543]")
+    print(f"EfficientNet-B0 LP: {acc:.4f} [{lo:.4f}, {hi:.4f}]")
+    print(f"Delta: {acc - 0.5422:+.4f}")
 
 
 if __name__ == "__main__":

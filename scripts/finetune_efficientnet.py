@@ -17,6 +17,7 @@ Outputs:
     reports/finetune_holdout_report.txt           - final report on holdout
     models/finetune_hyperparameters.json          - reproducibility
 """
+
 import argparse
 import csv
 import json
@@ -33,14 +34,16 @@ from torchvision import transforms
 from sklearn.metrics import accuracy_score
 
 from src.eval import (
-    CLASSES, CLS_TO_IDX, HOLDOUT_SOURCES,
-    load_items, source_holdout_indices, evaluate, save_report,
+    CLASSES,
+    CLS_TO_IDX,
+    HOLDOUT_SOURCES,
+    load_items,
+    source_holdout_indices,
+    evaluate,
+    save_report,
 )
-from src.models import (build_efficientnet_b0, compute_class_weights, get_device,
-                        set_train_mode)
+from src.models import (build_efficientnet_b0, compute_class_weights, get_device, set_train_mode)
 
-
-# --------------------------- Dataset ---------------------------
 
 class RIAWELCDataset(Dataset):
     """Returns (image_tensor, label_int) - images resized to 224."""
@@ -58,47 +61,40 @@ class RIAWELCDataset(Dataset):
         return self.transform(img), CLS_TO_IDX[it["class"]]
 
 
-def build_transforms(aug_level: str = "mild"):
-    """Train: augment. Eval: resize + normalize only. No flips (X-ray asymmetric).
-
-    aug_level:
-      none  - no augmentation (control condition)
-      mild  - rotation + affine only (safe for X-ray)
-      heavy - adds color jitter + random erasing (was used in M2.2 - suspect)
-    """
+def build_transforms(aug_level="mild"):
+    """Train: augment. Eval: resize + normalize only. No flips (X-ray asymmetric)."""
     imagenet_mean = [0.485, 0.456, 0.406]
     imagenet_std = [0.229, 0.224, 0.225]
 
     ops = [transforms.Resize((224, 224))]
-
+    
     if aug_level in ("mild", "heavy"):
         ops += [
             transforms.RandomRotation(degrees=15, fill=0),
-            transforms.RandomAffine(degrees=0, translate=(0.05, 0.05),
-                                    scale=(0.95, 1.05), fill=0),
+            transforms.RandomAffine(degrees=0, translate=(0.05, 0.05), scale=(0.95, 1.05), fill=0),
         ]
     if aug_level == "heavy":
-        ops += [
-            transforms.ColorJitter(brightness=0.2, contrast=0.2),
-        ]
-
+        ops.append(transforms.ColorJitter(brightness=0.2, contrast=0.2))
+        
     ops += [
         transforms.ToTensor(),
         transforms.Normalize(mean=imagenet_mean, std=imagenet_std),
     ]
+    
     if aug_level == "heavy":
-        ops += [transforms.RandomErasing(p=0.2, scale=(0.02, 0.05), value=0)]
+        ops.append(transforms.RandomErasing(p=0.2, scale=(0.02, 0.05), value=0))
 
     train_tf = transforms.Compose(ops)
-    eval_tf = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=imagenet_mean, std=imagenet_std),
-    ])
+
+    eval_tf = transforms.Compose(
+        [
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=imagenet_mean, std=imagenet_std),
+        ]
+    )
     return train_tf, eval_tf
 
-
-# --------------------------- Training helpers ---------------------------
 
 def set_seed(seed: int):
     random.seed(seed)
@@ -127,8 +123,11 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
         n_total += x.size(0)
 
         if (i + 1) % 50 == 0:
-            print(f"  batch {i+1}/{len(loader)} | loss={running_loss/n_total:.4f} "
-                  f"| acc={n_correct/n_total:.4f} | {time.time()-t0:.0f}s", flush=True)
+            print(
+                f"  batch {i + 1}/{len(loader)} | loss={running_loss / n_total:.4f} "
+                f"| acc={n_correct / n_total:.4f} | {time.time() - t0:.0f}s",
+                flush=True,
+            )
 
     return running_loss / n_total, n_correct / n_total
 
@@ -146,8 +145,6 @@ def predict(model, loader, device):
     return np.concatenate(all_labels), np.concatenate(all_preds)
 
 
-# --------------------------- Main ---------------------------
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=15)
@@ -160,8 +157,12 @@ def main():
     parser.add_argument("--aug-level", type=str, default="mild",
                         choices=["none", "mild", "heavy"])
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--device", type=str, default=None,
-                        help="Force device: mps/cuda/cpu. Default: auto.")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Force device: mps/cuda/cpu. Default: auto.",
+    )
     args = parser.parse_args()
 
     set_seed(args.seed)
@@ -169,7 +170,6 @@ def main():
     print(f"Device: {device}")
     print(f"Args: {vars(args)}")
 
-    # ---- Data ----
     print("\n[1/6] Loading data and source-holdout split...")
     items = load_items("data/splits/riawelc_splits.json", ("train", "val"))
     tr_idx, ho_idx = source_holdout_indices(items)
@@ -177,38 +177,54 @@ def main():
     holdout_items = [items[i] for i in ho_idx]
     print(f"  train: {len(train_items)}, holdout: {len(holdout_items)}")
 
-    # ---- Transforms + DataLoaders ----
     print("\n[2/6] Building transforms and dataloaders...")
     train_tf, eval_tf = build_transforms(args.aug_level)
     train_ds = RIAWELCDataset(train_items, train_tf)
     holdout_ds = RIAWELCDataset(holdout_items, eval_tf)
 
-    nw = 2  # MPS DataLoader workers; >2 causes issues on some macOS setups
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
-                              num_workers=nw, drop_last=True)
-    holdout_loader = DataLoader(holdout_ds, batch_size=args.batch_size, shuffle=False,
-                                num_workers=nw)
+    nw = 2
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=args.batch_size,
+        shuffle=True,
+        num_workers=nw,
+        drop_last=True,
+    )
+    holdout_loader = DataLoader(
+        holdout_ds, batch_size=args.batch_size, shuffle=False, num_workers=nw
+    )
 
-    # ---- Model + loss + optimizer ----
     print("\n[3/6] Building model, loss, optimizer...")
-    model = build_efficientnet_b0(num_classes=4,
-                                  unfreeze_last_blocks=args.unfreeze_blocks).to(device)
-    class_weights = compute_class_weights(train_items, boost=None).to(device)
+    model = build_efficientnet_b0(
+        num_classes=4, unfreeze_last_blocks=args.unfreeze_blocks
+    ).to(device)
+    class_weights = compute_class_weights(train_items).to(device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
-    backbone_params = [p for n, p in model.named_parameters()
-                       if p.requires_grad and not n.startswith("classifier")]
-    head_params = [p for n, p in model.named_parameters()
-                   if p.requires_grad and n.startswith("classifier")]
-    optimizer = torch.optim.AdamW([
-        {"params": backbone_params, "lr": args.lr_backbone},
-        {"params": head_params,     "lr": args.lr_head},
-    ], weight_decay=args.weight_decay)
+    backbone_params = [
+        p
+        for n, p in model.named_parameters()
+        if p.requires_grad and not n.startswith("classifier")
+    ]
+    head_params = [
+        p
+        for n, p in model.named_parameters()
+        if p.requires_grad and n.startswith("classifier")
+    ]
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": backbone_params, "lr": args.lr_backbone},
+            {"params": head_params, "lr": args.lr_head},
+        ],
+        weight_decay=args.weight_decay,
+    )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=args.epochs, eta_min=1e-6)
+        optimizer, T_max=args.epochs, eta_min=1e-6
+    )
 
-    # ---- Training loop ----
-    print(f"\n[4/6] Training ({args.epochs} epochs, early stop patience {args.patience})...")
+    print(
+        f"\n[4/6] Training ({args.epochs} epochs, early stop patience {args.patience})..."
+    )
     Path("models").mkdir(exist_ok=True)
     Path("reports").mkdir(exist_ok=True)
 
@@ -220,30 +236,37 @@ def main():
     for epoch in range(1, args.epochs + 1):
         print(f"\n--- Epoch {epoch}/{args.epochs} ---")
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion,
-                                                optimizer, device)
+        train_loss, train_acc = train_one_epoch(
+            model, train_loader, criterion, optimizer, device
+        )
         y_ho, y_pred_ho = predict(model, holdout_loader, device)
         holdout_acc = accuracy_score(y_ho, y_pred_ho)
         scheduler.step()
 
-        print(f"  train_loss={train_loss:.4f} | train_acc={train_acc:.4f} | "
-              f"holdout_acc={holdout_acc:.4f} | {time.time()-t0:.0f}s")
+        print(
+            f"  train_loss={train_loss:.4f} | train_acc={train_acc:.4f} | "
+            f"holdout_acc={holdout_acc:.4f} | {time.time() - t0:.0f}s"
+        )
 
-        history.append({
-            "epoch": epoch,
-            "train_loss": train_loss,
-            "train_acc": train_acc,
-            "holdout_acc": holdout_acc,
-            "lr_backbone": optimizer.param_groups[0]["lr"],
-            "lr_head": optimizer.param_groups[1]["lr"],
-        })
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": train_loss,
+                "train_acc": train_acc,
+                "holdout_acc": holdout_acc,
+                "lr_backbone": optimizer.param_groups[0]["lr"],
+                "lr_head": optimizer.param_groups[1]["lr"],
+            }
+        )
 
         if holdout_acc > best_holdout_acc:
             best_holdout_acc = holdout_acc
             best_epoch = epoch
             epochs_without_improvement = 0
             torch.save(model.state_dict(), "models/efficientnet_b0_finetuned.pt")
-            print(f"  ✓ new best (holdout_acc={best_holdout_acc:.4f}), checkpoint saved")
+            print(
+                f"  ✓ new best (holdout_acc={best_holdout_acc:.4f}), checkpoint saved"
+            )
         else:
             epochs_without_improvement += 1
             print(f"  no improvement ({epochs_without_improvement}/{args.patience})")
@@ -251,7 +274,6 @@ def main():
                 print(f"  early stopping at epoch {epoch}")
                 break
 
-    # ---- Save artifacts ----
     print(f"\n[5/6] Saving history and hyperparameters...")
     with open("reports/finetune_history.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=history[0].keys())
@@ -259,36 +281,46 @@ def main():
         writer.writerows(history)
 
     with open("models/finetune_hyperparameters.json", "w") as f:
-        json.dump({
-            "args": vars(args),
-            "best_epoch": best_epoch,
-            "best_holdout_acc": best_holdout_acc,
-            "holdout_sources": sorted(HOLDOUT_SOURCES),
-            "n_train": len(train_items),
-            "n_holdout": len(holdout_items),
-            "classes": CLASSES,
-        }, f, indent=2)
+        json.dump(
+            {
+                "args": vars(args),
+                "best_epoch": best_epoch,
+                "best_holdout_acc": best_holdout_acc,
+                "holdout_sources": sorted(HOLDOUT_SOURCES),
+                "n_train": len(train_items),
+                "n_holdout": len(holdout_items),
+                "classes": CLASSES,
+            },
+            f,
+            indent=2,
+        )
 
-    # ---- Final eval with best checkpoint ----
     print(f"\n[6/6] Final evaluation of best checkpoint (epoch {best_epoch})...")
-    model.load_state_dict(torch.load("models/efficientnet_b0_finetuned.pt",
-                                     map_location=device, weights_only=True))
+    model.load_state_dict(
+        torch.load(
+            "models/efficientnet_b0_finetuned.pt",
+            map_location=device,
+            weights_only=True,
+        )
+    )
     y_ho, y_pred_ho = predict(model, holdout_loader, device)
-    result = evaluate(y_ho, y_pred_ho,
-                     title=f"EfficientNet-B0 fine-tuned (epoch {best_epoch}) - source-holdout",
-                     include_ci=True)
+    result = evaluate(
+        y_ho,
+        y_pred_ho,
+        title=f"EfficientNet-B0 fine-tuned (epoch {best_epoch}) - source-holdout",
+        include_ci=True,
+    )
     save_report(result, "reports/finetune_holdout_report.txt")
 
-    # ---- Summary comparison ----
     print("\n=== M2.2 summary ===")
     print(f"Frozen LP baseline (source-holdout): 0.8646")
     print(f"Fine-tuned (source-holdout):         {result['accuracy']:.4f}")
     delta = result["accuracy"] - 0.8646
     print(f"Delta:                               {delta:+.4f}")
     if delta > 0:
-        print("✓ Fine-tune improves over frozen LP. Use fine-tuned model.")
+        print("Fine-tune improves over frozen LP. Use fine-tuned model.")
     else:
-        print("⚠ Fine-tune does NOT beat frozen LP. Consider:")
+        print("Fine-tune does NOT beat frozen LP. Consider:")
         print("  - keep frozen LP as final model")
         print("  - try --unfreeze-blocks 1 or 3")
         print("  - reduce augmentations (they may be too aggressive)")
