@@ -60,7 +60,7 @@ MODELS = [
 
 # Per-class F1 (from M1 LP, M2.2 A', M2.2 B')
 PER_CLASS_F1 = {
-    "Frozen LP":   [0.995, 0.986, 0.983, 0.975],  # from M1 report
+    "Frozen LP":   [0.853, 0.924, 0.852, 0.764],  # Corrected: honest source-holdout
     "A'":          [0.898, 0.921, 0.937, 0.754],
     "B'":          [0.986, 0.914, 0.951, 0.801],
 }
@@ -254,8 +254,8 @@ def fig4_per_class_f1():
     ax.set_xticklabels(CLASSES)
     ax.set_ylabel("F1 score")
     ax.set_ylim(0.7, 1.02)
-    ax.set_title("Per-class F1 across models — B' lifts D4 by +4.7pp "
-                 "without sacrificing ND/D1/D2", fontweight="bold")
+    ax.set_title("Per-class F1 across models — B' lifts D4 from 0.764 to 0.801 (+3.7pp) "
+                 "and ND from 0.853 to 0.986", fontweight="bold")
     ax.legend(loc="lower left", framealpha=0.9)
     ax.axhline(0.90, color="red", linestyle=":", alpha=0.5)
     ax.text(len(CLASSES) - 0.5, 0.902, "F1 = 0.90", color="red", fontsize=8,
