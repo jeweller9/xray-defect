@@ -62,105 +62,77 @@ defect morphology. Above random (~0.25) but not usable as a real classifier.
 
 ---
 
-## DL baseline: EfficientNet-B0 frozen + LogisticRegression
+## DL baselines
 
-### Setup
-- Backbone: torchvision EfficientNet-B0, ImageNet1K weights, frozen.
-- Feature dim: 1280.
-- Classifier: LogisticRegression (C=1.0, max_iter=2000, class_weight='balanced').
-- Features cached to `data/features/efficientnet_b0/`.
+### EfficientNet-B0 frozen + LogisticRegression (M1)
+- Per-image val: 0.9856 [0.9828, 0.9885]
+- Source-holdout: **0.8646**
+- Weight decayed linear classifier on 1280-d ImageNet features.
 
-### Per-image val (INFLATED)
-- Train: 13 420, Val: 6 101.
-- **Accuracy: 0.9856 [95% CI: 0.9828, 0.9885]**
-- Per-class F1: ND=0.995, D1=0.986, D2=0.983, D4=0.975.
+### EfficientNet-B0 A' (frozen backbone + CE+AdamW head, M2.2 control)
+- Per-image val: (not measured, not needed)
+- Source-holdout: **0.8861** [0.8775, 0.8942]
+- Same features as above, but a proper trainable head with CE loss and AdamW
+  outperforms LR by +2.15 pp once BatchNorm leak is fixed.
+- **Revealed BN bug:** unfrozen `requires_grad=False` did NOT freeze BN running
+  stats; head was seeing different features from the ones LR was trained on.
+  Fix: force all backbone `BatchNorm2d` into eval mode.
 
-### Source-holdout val (HONEST - cite this)
-- Holdout sources: RRT-12R, RRT-15R, RRT-20R, RRT-88R, RRT-99R.
-- Train (by source): 13 944. Holdout: 5 577.
-- **Accuracy: 0.8646**
-- Per-class F1: ND=0.853, D1=0.924, D2=0.852, D4=0.764.
+### EfficientNet-B0 B' (unfreeze last 2 blocks + BN fix) — FINAL
+- Source-holdout: **0.9225** [0.9152, 0.9294]
+- Macro F1: 0.9128
+- Delta vs LP: **+5.79 pp**
+- Delta vs A': +3.64 pp
 
-Confusion (rows=true, cols=pred, order=ND/D1/D2/D4):
+Per-class (B'):
+| Class     | Precision | Recall | F1     | Support |
+|-----------|-----------|--------|--------|---------|
+| NoDifetto | 0.9975    | 0.9738 | 0.9855 | 1644    |
+| Difetto1  | 0.8957    | 0.9338 | 0.9143 | 2023    |
+| Difetto2  | 0.9492    | 0.9522 | 0.9507 | 962     |
+| Difetto4  | 0.8229    | 0.7795 | 0.8007 | 948     |
 
+Confusion matrix (rows=true, cols=pred, order=ND/D1/D2/D4):
 ```
-[[1227    2  241  174]
- [   4 1945   38   36]
- [   0   25  929    8]
- [   1  216   10  721]]
+[[1601    0    2   41]
+ [   4 1889   44   86]
+ [   0   14  916   32]
+ [   0  206    3  739]]
 ```
 
-Per-class analysis:
-- D1 recall 0.96, D2 recall 0.97 - well separated on held-out sources.
-  The visual similarity D1<->D2 that broke classical features does NOT
-  affect EfficientNet features.
-- ND recall 0.75 - 25% of ND leaks into D2 (241) and D4 (174).
-  Model is over-eager to predict a defect (False Positive bias).
-- D4 recall 0.76 - 216/948 D4 predicted as D1. Directional D4->D1 confusion.
+### Analysis of remaining errors (B')
+- **ND -> D4 FP: 41 / 1644 = 2.5%** — down from 253 in A'. ND precision 0.9975,
+  binary pre-filter (M2.3) no longer needed.
+- **D4 -> D1 confusion: 206 / 948 = 21.7%** — the single remaining weak point.
+  Plausibly due to source confounding (RRT-88R = 71% D1 + 11% D2; RRT-20R = 98%
+  D4) making D4 and D1 hard to separate in held-out sources.
+- D1, D2, ND all have F1 >= 0.91.
 
----
+### Final model
+- **`models/efficientnet_b0_B_prime.pt`**
+- `models/finetune_hyperparameters_B_prime.json`
+- `reports/finetune_holdout_report_B_prime.txt`
+- Tag: `m2-finetune-complete`
 
-## Head-to-head summary
+## Head-to-head summary (updated)
 
-| Method                       | Per-image val | Source-holdout | Inflation |
-|------------------------------|---------------|----------------|-----------|
-| Trivial (random 4-class)     | ~0.25         | ~0.25          | -         |
-| Classical HOG+SVM, 4-class   | 0.5422        | **0.4181**     | -0.1241   |
-| Classical HOG+SVM, binary    | 0.8526        | n/a            | -         |
-| EfficientNet-B0 frozen + LR  | 0.9856        | **0.8646**     | -0.1210   |
+| Method                       | Per-image | Source-holdout | Notes |
+|------------------------------|-----------|----------------|-------|
+| Random 4-class               | ~0.25     | ~0.25          | -     |
+| Classical HOG+SVM            | 0.5422    | 0.4181         | -     |
+| Classical HOG+SVM binary     | 0.8526    | n/a            | -     |
+| EfficientNet-B0 frozen LP    | 0.9856    | 0.8646         | M1    |
+| EfficientNet-B0 A' (BN fix)  | -         | 0.8861         | M2.2  |
+| **EfficientNet-B0 B' (FINAL)** | -       | **0.9225**     | M2.2  |
 
-**Key facts:**
-- Both methods are affected by source leakage **equally** (~12 pp). Leakage is a
-  property of the dataset/protocol, not the method.
-- The DL advantage is **+44.6 pp on source-holdout** (0.8646 vs 0.4181) and
-  **+44.3 pp per-image**. It is NOT an artifact of leakage. It reproduces on the
-  honest protocol.
-- Classical HOG on holdout barely beats random (0.42 vs 0.25): it learned source
-  texture, not defect morphology.
+## Implications for M2.3–M2.5
 
-**Gate M1: PASSED.** DL is unambiguously superior; the project continues with DL.
+**M2.3 (binary pre-filter ND/Defect): CANCELLED.** ND precision is now 0.9975
+after B'. A binary pre-filter would only add complexity without accuracy gain.
 
----
+**M2.4 (Grad-CAM) becomes the priority.** Targets:
+- Why does the model confuse D4 with D1? Where does it look on those 206 cases?
+- Is there a visual explanation (source artifact, defect morphology)?
 
-## Implications for M2 (fine-tune)
-
-1. **Metric protocol is locked:**
-   - Primary: source-holdout. Never use per-image val for checkpoint selection.
-   - Optional secondary: GroupKFold by source for variance estimate (5-fold).
-
-2. **Target weak classes**: D4 (F1 0.764) and ND (recall 0.75, FP to D2/D4).
-
-3. **Concrete improvement directions:**
-   - Binary pre-filter (ND vs Defect) before multiclass - high binary accuracy
-     already known, add specificity on ND.
-   - Class-weighted loss emphasizing D4 and ND.
-   - Augmentations that break source-specific cues: color jitter, elastic
-     deformation, rotation, random erasing.
-   - Fine-tune last block(s) of EfficientNet-B0 rather than full backbone on
-     ~14k training images.
-
-4. **Expectation management**: fine-tune on 14k images on top of a linear probe
-   that already achieves 0.8646 will probably yield +3-8 pp, not +20 pp.
-   A final ~0.90 on source-holdout would be a strong, honest result.
-
----
-
-## Artifacts
-
-Models:
-- `models/classical_hog_svm.joblib`
-- `models/efficientnet_b0_linear_probe.joblib`
-
-Reports (raw):
-- `reports/classical_baseline_val.txt`
-- `reports/classical_binary_val.txt`
-- `reports/efficientnet_linear_probe_val.txt`
-- `reports/source_holdout_val.txt`
-- `reports/source_holdout_classical.txt`
-
-Scripts:
-- `scripts/classical_baseline.py`
-- `scripts/classical_binary.py`
-- `scripts/efficientnet_linear_probe.py`
-- `scripts/group_holdout_eval.py`
-- `scripts/group_holdout_classical.py`
+**M2.5 (CXR-AD few-shot)** unchanged — the next big step towards the project's
+target domain (engineering parts, not weld seams).
