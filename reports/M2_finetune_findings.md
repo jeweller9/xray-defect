@@ -1,42 +1,41 @@
-# M2.2 — Fine-tune EfficientNet-B0: initial result + ablation plan
+# M2.2 — Fine-tune EfficientNet-B0: ablation + diagnosis
 
-## Initial run (M2.2, commit at tag `m1-baselines-complete` + subsequent)
+## Initial run (heavy aug, boosted weights, no BN fix)
+- Best epoch 8/15, holdout **0.7803** (vs LP 0.8646)
+- Diagnosis: boost D4 x1.5 caused over-prediction D4; precision D4 = 0.49
 
-### Config
-- unfreeze_last_blocks=2, lr_backbone=1e-4, lr_head=1e-3
-- augmentation: heavy (rotation + affine + ColorJitter + RandomErasing)
-- class weights: **boost** D4 x1.5, ND x1.3 (MISTAKE)
+## Controlled ablation (5 epochs each, balanced weights, no boost)
 
-### Result
-- Best epoch: 8 / 15 (early stopped at 13)
-- Train acc: 0.935, holdout acc: **0.7803** (down from frozen LP 0.8646)
-- Delta vs LP: **-0.0843**
+| Run | Config                                    | Train acc | Holdout acc | Gap    |
+|-----|-------------------------------------------|-----------|-------------|--------|
+| LP  | Frozen features + LogisticRegression      | -         | **0.8646**  | -      |
+| A   | Frozen (5,124 params) + CE+AdamW, no aug  | 0.8205    | 0.6496      | +17 pp |
+| B   | Unfreeze 2 (1.1M) + no aug                | 0.9515    | 0.7965      | +15 pp |
+| C   | Unfreeze 2 + mild aug                     | 0.9207    | 0.7495      | +17 pp |
 
-### Confusion matrix (rows=true, cols=pred, order=ND/D1/D2/D4)
-```
-[[1027   15   90  512]   ND recall 0.62 (512 ND -> D4 FP)
- [  23 1713   89  198]
- [   9   26  887   40]
- [   1  213    9  725]]  D4 precision 0.49 (half are FP)
-```
+## 🐛 Root cause: BatchNorm leaking train statistics
 
-### Diagnosis
-1. **Class-weight boost backfired.** Boost for D4 caused over-prediction of D4,
-   which pulled 512/1644 ND samples into D4. Precision D4 dropped to 0.49.
-2. **Overfitting.** Train 93.5% vs holdout 78.0% (gap 15 pp on 14k images).
-3. **Aggressive augmentation likely harmful.** RandomErasing on X-ray looks like
-   a defect; ColorJitter distorts real intensity cues.
+**Symptom:** Run A should have matched LR (0.86) since both train a classifier on the
+same frozen EfficientNet-B0 features. It did not (0.65). Run A also "overfit" by
+17 pp on 5,124 parameters — impossible for a proper linear head.
 
-## Ablation plan (controlled, 5 epochs each, ~7 min per run)
+**Cause:** `model.train()` puts every BatchNorm2d in backbone into train mode,
+which updates `running_mean`/`running_var` with batch statistics even when
+`requires_grad=False`. The frozen ImageNet features that LR used (extracted in
+`eval()` mode) are NOT the same as what the head sees during training.
 
-| Run | Frozen | Augment | Weights | Purpose |
-|-----|--------|---------|---------|---------|
-| A   | yes    | none    | balanced | Control - CE logic on frozen feats |
-| B   | no (2) | none    | balanced | Does unfreeze help at all? |
-| C   | no (2) | mild    | balanced | Does mild aug help? |
+**Fix:** `set_train_mode(model)` in `src/models.py` sets `model.train()` but
+forces every `BatchNorm2d` in `model.features` to `eval()`. Called at the top of
+every `train_one_epoch`.
 
-Decision:
-- If A ≈ 0.86: pipeline works, then compare B and C against it.
-- If best(A,B,C) ≤ 0.8646: **frozen LP remains the final model**, and fine-tune is
-  reported as a negative result ("fine-tune on RIAWELC does not exceed frozen
-  ImageNet features due to overfitting on 14k images with domain gap").
+## Confirmation pending: A' (frozen, no aug, BN fixed)
+- Expected holdout: 0.84-0.88 (close to LR)
+- If confirmed: all three runs A/B/C were distorted by the BN bug; re-run B' to
+  answer whether unfreeze genuinely helps.
+
+## Plan
+1. **A'** - frozen, no aug, BN fixed. Expect 0.84-0.88.
+2. **B'** - unfreeze 2, no aug, BN fixed. Honest answer on unfreeze.
+3. If best(A', B') <= 0.8646: **frozen LP stays as final model**. Report fine-tune
+   as negative result.
+4. Move to M2.3 (binary pre-filter ND/Defect) which targets LP's weakest class.
