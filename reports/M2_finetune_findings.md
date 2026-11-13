@@ -28,14 +28,51 @@ which updates `running_mean`/`running_var` with batch statistics even when
 forces every `BatchNorm2d` in `model.features` to `eval()`. Called at the top of
 every `train_one_epoch`.
 
-## Confirmation pending: A' (frozen, no aug, BN fixed)
-- Expected holdout: 0.84-0.88 (close to LR)
-- If confirmed: all three runs A/B/C were distorted by the BN bug; re-run B' to
-  answer whether unfreeze genuinely helps.
+## A' result (BN fixed) - CONFIRMED
 
-## Plan
-1. **A'** - frozen, no aug, BN fixed. Expect 0.84-0.88.
-2. **B'** - unfreeze 2, no aug, BN fixed. Honest answer on unfreeze.
-3. If best(A', B') <= 0.8646: **frozen LP stays as final model**. Report fine-tune
-   as negative result.
-4. Move to M2.3 (binary pre-filter ND/Defect) which targets LP's weakest class.
+Config: frozen backbone (5,124 trainable params = classifier head only),
+CE + AdamW, balanced class weights (no boost), no augmentation, 5 epochs.
+
+### Result
+- Best epoch: 2 / 5
+- Train acc: 0.931, **holdout acc: 0.8861** [95% CI: 0.8775, 0.8942]
+- Gap vs LP: **+0.0215** (LP was 0.8646)
+- Train/holdout gap: +4.5 pp (was +17 pp before fix)
+
+### Per-class (A')
+| Class     | Precision | Recall | F1     | Support |
+|-----------|-----------|--------|--------|---------|
+| NoDifetto | 0.965     | 0.840  | 0.898  | 1644    |
+| Difetto1  | 0.909     | 0.932  | 0.921  | 2023    |
+| Difetto2  | 0.953     | 0.922  | 0.937  | 962     |
+| Difetto4  | 0.691     | 0.831  | 0.754  | 948     |
+
+Confusion matrix (rows=true, cols=pred, order=ND/D1/D2/D4):
+```
+[[1381    0   10  253]
+ [  37 1886   31   69]
+ [  13   31  887   31]
+ [   0  157    3  788]]
+```
+
+### Diagnosis of BN bug (confirmed)
+- Before fix, all 50 BatchNorm2d layers in backbone updated running_mean/var
+  during training even at requires_grad=False.
+- This meant the head saw features different from frozen-eval features used by LR.
+- Fix: `set_train_mode()` forces all backbone BN modules into eval mode.
+- After fix, A' (frozen backbone + CE+AdamW head) beats LR (0.8861 vs 0.8646).
+
+### Remaining weak points
+- **ND -> D4 FP: 253 / 1644 = 15%** of NoDefect predicted as Difetto4.
+  D4 precision 0.69 (almost a third of D4 predictions are false).
+- **D4 -> D1 FP: 157 / 948 = 17%** of Difetto4 predicted as Difetto1.
+- D1 and D2 are excellent (F1 0.92, 0.94).
+
+### Current best model: A'
+- `models/efficientnet_b0_A_prime.pt`
+- `reports/finetune_holdout_report_A_prime.txt`
+
+## B' pending: unfreeze 2 + BN fix
+- Question: does unfreezing last 2 MBConv blocks help once BN leak is fixed?
+- Config: same as A', but unfreeze 2 blocks (1.1M trainable params).
+- To be run next.
