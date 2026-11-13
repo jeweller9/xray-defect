@@ -1,0 +1,23 @@
+EfficientNet-B0 (frozen, ImageNet1K) + LogisticRegression
+Device: mps
+Feature dim: 1280
+Train: 13420, Val: 6101
+
+              precision    recall  f1-score   support
+
+   NoDifetto     0.9920    0.9980    0.9950      1500
+    Difetto1     0.9859    0.9869    0.9864      1908
+    Difetto2     0.9872    0.9785    0.9828      1580
+    Difetto4     0.9740    0.9766    0.9753      1113
+
+    accuracy                         0.9856      6101
+   macro avg     0.9848    0.9850    0.9849      6101
+weighted avg     0.9856    0.9856    0.9856      6101
+
+Confusion matrix (rows=true, cols=pred):
+[[1497    2    0    1]
+ [   4 1883    8   13]
+ [   5   14 1546   15]
+ [   3   11   12 1087]]
+Classes order: ['NoDifetto', 'Difetto1', 'Difetto2', 'Difetto4']
+Accuracy = 0.9856 [95% CI: 0.9828, 0.9885]

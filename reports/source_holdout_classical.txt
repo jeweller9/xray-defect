@@ -1,0 +1,23 @@
+Classical HOG+SVM, source-holdout evaluation
+Holdout sources: ['RRT-12R', 'RRT-15R', 'RRT-20R', 'RRT-88R', 'RRT-99R']
+Train: 13944, Holdout: 5577
+
+              precision    recall  f1-score   support
+
+   NoDifetto     0.6444    0.5821    0.6117      1644
+    Difetto1     0.4720    0.2210    0.3010      2023
+    Difetto2     0.2507    0.4948    0.3328       962
+    Difetto4     0.3628    0.4768    0.4120       948
+
+    accuracy                         0.4181      5577
+   macro avg     0.4325    0.4437    0.4144      5577
+weighted avg     0.4661    0.4181    0.4169      5577
+
+Confusion matrix (rows=true, cols=pred):
+[[957  91 338 258]
+ [286 447 915 375]
+ [190 135 476 161]
+ [ 52 274 170 452]]
+Source-holdout accuracy = 0.4181
+EfficientNet-B0 source-holdout = 0.8646
+DL advantage = +0.4465

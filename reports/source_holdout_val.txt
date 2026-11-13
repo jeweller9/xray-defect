@@ -1,0 +1,25 @@
+Source-level hold-out evaluation (EfficientNet-B0 frozen + LR)
+Holdout sources: ['RRT-12R', 'RRT-15R', 'RRT-20R', 'RRT-88R', 'RRT-99R']
+Train: 13944, Holdout: 5577
+
+              precision    recall  f1-score   support
+
+   NoDifetto     0.9959    0.7464    0.8533      1644
+    Difetto1     0.8889    0.9614    0.9238      2023
+    Difetto2     0.7627    0.9657    0.8523       962
+    Difetto4     0.7678    0.7605    0.7642       948
+
+    accuracy                         0.8646      5577
+   macro avg     0.8539    0.8585    0.8484      5577
+weighted avg     0.8781    0.8646    0.8635      5577
+
+Confusion matrix (rows=true, cols=pred):
+[[1227    2  241  174]
+ [   4 1945   38   36]
+ [   0   25  929    8]
+ [   1  216   10  721]]
+Classes order: ['NoDifetto', 'Difetto1', 'Difetto2', 'Difetto4']
+
+Source-holdout accuracy = 0.8646
+Standard val accuracy  = 0.9856
+Gap = +0.1210
