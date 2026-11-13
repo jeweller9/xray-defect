@@ -107,3 +107,31 @@ RRT-20R D4 images have visual characteristics that partially overlap with D1
 - a systematic image characteristic of RRT-20R images that the model has learned
   to associate with D1 through other sources.
 Grad-CAM analysis (M2.4) will discriminate between these two.
+
+## M2.4 - Grad-CAM split analysis (FINAL)
+
+Full 206-case D4->D1 error analysis (all errors on unseen RRT-20R source).
+
+### Split by center attention mass (threshold = 0.4)
+
+| Group          | n   | % of errors | center_mass (mean ± std) | Interpretation |
+|----------------|-----|-------------|--------------------------|----------------|
+| Edge-focus     | 56  | 27.2%       | 0.225 ± 0.095            | Artifact-driven (edges, seam boundaries) |
+| Center-focus   | 150 | 72.8%       | 0.562 ± 0.074            | Morphological (model sees the defect, but D4 looks like D1) |
+
+### Key insight
+73% of D4->D1 errors are **not** shortcuts - the model's attention is on the
+defect region, but the defect morphology on RRT-20R is genuinely close to D1.
+27% are artifact-driven - attention shifted to horizontal seam lines / image edges.
+
+### Publication figure
+- `reports/gradcam_d4_to_d1.png` - 12 errors + 6 correct controls (mixed)
+- `reports/gradcam_d4_to_d1_edge.png` - 12 clean edge-focus examples
+- `reports/gradcam_d4_to_d1_center.png` - 12 clean center-focus examples
+- `reports/gradcam_split_stats.json` - exact numbers above
+
+### Discussion point for paper
+The residual 22% D4 miss rate on a zero-shot source is not uniform. It decomposes
+into (a) morphological difficulty (73%) and (b) attention shortcuts (27%). Different
+mitigation strategies apply: better D4/D1 discrimination features for (a), and
+center-cropping or stronger spatial augmentation for (b).
