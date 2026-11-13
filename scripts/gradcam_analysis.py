@@ -70,25 +70,33 @@ def make_eval_transform():
 # --------------------------- Grad-CAM (manual, no package) ---------------------------
 
 class GradCAM:
+    """Grad-CAM using retain_grad + backward (works with partially frozen models)."""
+
     def __init__(self, model, target_layer):
         self.model = model
         self.activations = None
         self._hook = target_layer.register_forward_hook(self._save_activation)
 
     def _save_activation(self, module, input, output):
+        # Keep the graph connected for backward; retain_grad is required
+        # for intermediate tensors when model is partially frozen.
         self.activations = output
+        self.activations.retain_grad()
 
     def compute(self, x, target_class):
         """x: [1, 3, H, W] on CPU. Returns CAM [H, W] normalized to [0, 1]."""
-        self.model.zero_grad()
+        self.model.zero_grad(set_to_none=True)
         self.activations = None
-        logits = self.model(x)            # [1, C]
+
+        logits = self.model(x)
         score = logits[0, target_class]
-        activation = self.activations[0]  # [C, h, w]
-        grads = torch.autograd.grad(score, activation, retain_graph=False,
-                                    create_graph=False)[0]  # [C, h, w]
-        weights = grads.mean(dim=(1, 2), keepdim=True)      # [C, 1, 1]
-        cam = (weights * activation).sum(dim=0)             # [h, w]
+        score.backward(retain_graph=False)
+
+        activation = self.activations[0]        # [C, h, w]
+        grads = self.activations.grad[0]        # [C, h, w]
+
+        weights = grads.mean(dim=(1, 2), keepdim=True)   # [C, 1, 1]
+        cam = (weights * activation).sum(dim=0)          # [h, w]
         cam = F.relu(cam)
         cam = cam.detach().cpu().numpy()
         if cam.max() > 0:
@@ -203,15 +211,14 @@ def main():
 
     # ---- Pick samples ----
     print("\n[5/6] Picking Grad-CAM samples...")
-    # Top 12 sources of D4->D1, up to 2 per source (ensures diversity, not 12 from one source)
-    chosen_errors = []
-    per_src = Counter()
-    for r in d4_to_d1:
-        if per_src[r["source"]] < 2:
-            chosen_errors.append(r)
-            per_src[r["source"]] += 1
-        if len(chosen_errors) >= 12:
-            break
+    # Take up to 12 D4->D1 errors (random sample, seed-controlled).
+    # If they all come from one source, we accept that and sample from it.
+    rng_sel = np.random.default_rng(0)
+    if len(d4_to_d1) <= 12:
+        chosen_errors = list(d4_to_d1)
+    else:
+        idxs = rng_sel.choice(len(d4_to_d1), 12, replace=False)
+        chosen_errors = [d4_to_d1[i] for i in idxs]
 
     # 6 correct D4 controls
     correct_d4 = [holdout_items[i] for i in range(len(holdout_items))
