@@ -1,0 +1,18 @@
+{
+  "threshold": 0.4,
+  "total_d4_to_d1": 206,
+  "edge_focus": {
+    "n": 56,
+    "center_mass_mean": 0.22513737489602395,
+    "center_mass_std": 0.09465591192471745,
+    "center_mass_min": 0.06838583201169968,
+    "center_mass_max": 0.39909276366233826
+  },
+  "center_focus": {
+    "n": 150,
+    "center_mass_mean": 0.5616187953948975,
+    "center_mass_std": 0.07404523013503762,
+    "center_mass_min": 0.4142098128795624,
+    "center_mass_max": 0.7969831824302673
+  }
+}
