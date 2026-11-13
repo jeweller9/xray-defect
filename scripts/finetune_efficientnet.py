@@ -57,22 +57,38 @@ class RIAWELCDataset(Dataset):
         return self.transform(img), CLS_TO_IDX[it["class"]]
 
 
-def build_transforms():
-    """Train: augment. Eval: resize + normalize only. No flips (X-ray asymmetric)."""
+def build_transforms(aug_level: str = "mild"):
+    """Train: augment. Eval: resize + normalize only. No flips (X-ray asymmetric).
+
+    aug_level:
+      none  - no augmentation (control condition)
+      mild  - rotation + affine only (safe for X-ray)
+      heavy - adds color jitter + random erasing (was used in M2.2 - suspect)
+    """
     imagenet_mean = [0.485, 0.456, 0.406]
     imagenet_std = [0.229, 0.224, 0.225]
 
-    train_tf = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.RandomRotation(degrees=15, fill=0),
-        transforms.RandomAffine(degrees=0, translate=(0.05, 0.05),
-                                scale=(0.95, 1.05), fill=0),
-        transforms.ColorJitter(brightness=0.2, contrast=0.2),
+    ops = [transforms.Resize((224, 224))]
+
+    if aug_level in ("mild", "heavy"):
+        ops += [
+            transforms.RandomRotation(degrees=15, fill=0),
+            transforms.RandomAffine(degrees=0, translate=(0.05, 0.05),
+                                    scale=(0.95, 1.05), fill=0),
+        ]
+    if aug_level == "heavy":
+        ops += [
+            transforms.ColorJitter(brightness=0.2, contrast=0.2),
+        ]
+
+    ops += [
         transforms.ToTensor(),
         transforms.Normalize(mean=imagenet_mean, std=imagenet_std),
-        transforms.RandomErasing(p=0.2, scale=(0.02, 0.05), value=0),
-    ])
+    ]
+    if aug_level == "heavy":
+        ops += [transforms.RandomErasing(p=0.2, scale=(0.02, 0.05), value=0)]
 
+    train_tf = transforms.Compose(ops)
     eval_tf = transforms.Compose([
         transforms.Resize((224, 224)),
         transforms.ToTensor(),
@@ -140,6 +156,8 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--unfreeze-blocks", type=int, default=2)
+    parser.add_argument("--aug-level", type=str, default="mild",
+                        choices=["none", "mild", "heavy"])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default=None,
                         help="Force device: mps/cuda/cpu. Default: auto.")
@@ -160,7 +178,7 @@ def main():
 
     # ---- Transforms + DataLoaders ----
     print("\n[2/6] Building transforms and dataloaders...")
-    train_tf, eval_tf = build_transforms()
+    train_tf, eval_tf = build_transforms(args.aug_level)
     train_ds = RIAWELCDataset(train_items, train_tf)
     holdout_ds = RIAWELCDataset(holdout_items, eval_tf)
 
@@ -174,7 +192,7 @@ def main():
     print("\n[3/6] Building model, loss, optimizer...")
     model = build_efficientnet_b0(num_classes=4,
                                   unfreeze_last_blocks=args.unfreeze_blocks).to(device)
-    class_weights = compute_class_weights(train_items).to(device)
+    class_weights = compute_class_weights(train_items, boost=None).to(device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
     backbone_params = [p for n, p in model.named_parameters()
