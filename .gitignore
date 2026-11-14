@@ -16,3 +16,21 @@ models/
 
 # System
 .DS_Store
+
+# Python virtual environment
+.venv/
+venv/
+
+# Heavy data and models (tracked by DVC, not Git)
+data/raw/
+data/processed/
+data/features/
+models/*.pt
+models/*.onnx
+models/*.joblib
+
+# Environment variables
+.env
+
+# Mac system files
+.DS_Store
