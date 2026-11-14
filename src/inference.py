@@ -1,40 +1,44 @@
-"""Inference logic for the MLOps service."""
-import torch
+"""Inference logic using ONNX Runtime (production-grade, no torch dependency)."""
 import numpy as np
+import onnxruntime as ort
 from PIL import Image
-from torchvision import transforms
-from src.models import build_efficientnet_b0
-from src.eval import CLASSES, CLS_TO_IDX
 
-DEVICE = "cpu" # В контейнерах на Mac лучше использовать CPU
-IMAGENET_MEAN = [0.485, 0.456, 0.406]
-IMAGENET_STD = [0.229, 0.224, 0.225]
+from src.eval import CLASSES
 
-transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
-])
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+INPUT_SIZE = 224
+
 
 class DefectPredictor:
     def __init__(self, model_path: str):
-        self.model = build_efficientnet_b0(unfreeze_last_blocks=2)
-        self.model.load_state_dict(torch.load(model_path, map_location=DEVICE, weights_only=True))
-        self.model.eval()
-        self.model.to(DEVICE)
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        opts.intra_op_num_threads = 2
+        self.session = ort.InferenceSession(
+            model_path,
+            sess_options=opts,
+            providers=["CPUExecutionProvider"],
+        )
+        self.input_name = self.session.get_inputs()[0].name
+        print(f"[inference] ONNX loaded: {model_path}")
 
-    @torch.no_grad()
+    def _preprocess(self, image: Image.Image) -> np.ndarray:
+        img = image.convert("RGB").resize((INPUT_SIZE, INPUT_SIZE))
+        arr = np.asarray(img, dtype=np.float32) / 255.0
+        arr = (arr - IMAGENET_MEAN) / IMAGENET_STD
+        arr = arr.transpose(2, 0, 1)
+        return np.expand_dims(arr, axis=0).astype(np.float32)
+
     def predict(self, image: Image.Image) -> dict:
-        img_tensor = transform(image.convert("RGB")).unsqueeze(0).to(DEVICE)
-        logits = self.model(img_tensor)
-        probs = torch.softmax(logits, dim=1).squeeze().cpu().numpy()
-        
+        x = self._preprocess(image)
+        logits = self.session.run(None, {self.input_name: x})[0][0]
+        exp = np.exp(logits - logits.max())
+        probs = exp / exp.sum()
         pred_idx = int(np.argmax(probs))
-        confidence = float(probs[pred_idx])
-        
         return {
             "class_name": CLASSES[pred_idx],
             "class_id": pred_idx,
-            "confidence": confidence,
-            "probabilities": {c: float(p) for c, p in zip(CLASSES, probs)}
+            "confidence": float(probs[pred_idx]),
+            "probabilities": {c: float(p) for c, p in zip(CLASSES, probs)},
         }

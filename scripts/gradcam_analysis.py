@@ -17,6 +17,7 @@ Outputs:
     reports/gradcam_d4_to_d1.png
     reports/gradcam_stats.json
 """
+
 import json
 import sys
 from pathlib import Path
@@ -30,8 +31,12 @@ from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
 
 from src.eval import (
-    CLASSES, CLS_TO_IDX, HOLDOUT_SOURCES,
-    load_items, source_holdout_indices, source_prefix,
+    CLASSES,
+    CLS_TO_IDX,
+    HOLDOUT_SOURCES,
+    load_items,
+    source_holdout_indices,
+    source_prefix,
 )
 from src.models import build_efficientnet_b0, get_device, set_train_mode
 
@@ -60,14 +65,17 @@ class ImageOnly(Dataset):
 
 
 def make_eval_transform():
-    return transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
-    ])
+    return transforms.Compose(
+        [
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        ]
+    )
 
 
 # --------------------------- Grad-CAM (manual, no package) ---------------------------
+
 
 class GradCAM:
     """Grad-CAM using retain_grad + backward (works with partially frozen models)."""
@@ -92,11 +100,11 @@ class GradCAM:
         score = logits[0, target_class]
         score.backward(retain_graph=False)
 
-        activation = self.activations[0]        # [C, h, w]
-        grads = self.activations.grad[0]        # [C, h, w]
+        activation = self.activations[0]  # [C, h, w]
+        grads = self.activations.grad[0]  # [C, h, w]
 
-        weights = grads.mean(dim=(1, 2), keepdim=True)   # [C, 1, 1]
-        cam = (weights * activation).sum(dim=0)          # [h, w]
+        weights = grads.mean(dim=(1, 2), keepdim=True)  # [C, 1, 1]
+        cam = (weights * activation).sum(dim=0)  # [h, w]
         cam = F.relu(cam)
         cam = cam.detach().cpu().numpy()
         if cam.max() > 0:
@@ -129,11 +137,15 @@ def attention_stats(cam):
     y0, y1 = int(h * 0.2), int(h * 0.8)
     x0, x1 = int(w * 0.2), int(w * 0.8)
     center_mass = cam[y0:y1, x0:x1].sum() / total
-    return {"center_y": float(cy), "center_x": float(cx),
-            "center_mass": float(center_mass)}
+    return {
+        "center_y": float(cy),
+        "center_x": float(cx),
+        "center_mass": float(center_mass),
+    }
 
 
 # --------------------------- Inference ---------------------------
+
 
 @torch.no_grad()
 def run_holdout_inference(model, holdout_items, device, transform):
@@ -149,6 +161,7 @@ def run_holdout_inference(model, holdout_items, device, transform):
 
 
 # --------------------------- Main ---------------------------
+
 
 def main():
     print("[1/6] Loading model + data...")
@@ -176,24 +189,34 @@ def main():
     for i, (yt, yp) in enumerate(zip(y_true, preds)):
         if yt != yp:
             it = holdout_items[i]
-            rows.append({
-                "path": it["path"],
-                "source": source_prefix(it["path"]),
-                "true_class": CLASSES[yt],
-                "pred_class": CLASSES[yp],
-            })
+            rows.append(
+                {
+                    "path": it["path"],
+                    "source": source_prefix(it["path"]),
+                    "true_class": CLASSES[yt],
+                    "pred_class": CLASSES[yp],
+                }
+            )
 
     import csv
+
     with open(OUT_DIR / "misclassified_B_prime.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["path", "source", "true_class", "pred_class"])
+        writer = csv.DictWriter(
+            f, fieldnames=["path", "source", "true_class", "pred_class"]
+        )
         writer.writeheader()
         writer.writerows(rows)
-    print(f"  saved {len(rows)} errors to {OUT_DIR/'misclassified_B_prime.csv'}")
+    print(f"  saved {len(rows)} errors to {OUT_DIR / 'misclassified_B_prime.csv'}")
 
     # ---- D4->D1 source distribution ----
     print("\n[4/6] Source distribution of D4->D1 errors:")
-    d4_to_d1 = [r for r in rows if r["true_class"] == "Difetto4" and r["pred_class"] == "Difetto1"]
+    d4_to_d1 = [
+        r
+        for r in rows
+        if r["true_class"] == "Difetto4" and r["pred_class"] == "Difetto1"
+    ]
     from collections import Counter
+
     src_counts = Counter(r["source"] for r in d4_to_d1)
     total_d4_to_d1 = len(d4_to_d1)
     for src, n in src_counts.most_common():
@@ -202,9 +225,11 @@ def main():
     print(f"  TOTAL D4->D1: {total_d4_to_d1}")
 
     # How many D4 total per source in holdout?
-    d4_holdout_by_src = Counter(source_prefix(it["path"])
-                                for it, yt in zip(holdout_items, y_true)
-                                if CLASSES[yt] == "Difetto4")
+    d4_holdout_by_src = Counter(
+        source_prefix(it["path"])
+        for it, yt in zip(holdout_items, y_true)
+        if CLASSES[yt] == "Difetto4"
+    )
     print("\n  D4 holdout composition (for reference):")
     for src, n in d4_holdout_by_src.most_common():
         print(f"  {src:12s} {n:4d}")
@@ -221,10 +246,15 @@ def main():
         chosen_errors = [d4_to_d1[i] for i in idxs]
 
     # 6 correct D4 controls
-    correct_d4 = [holdout_items[i] for i in range(len(holdout_items))
-                  if CLASSES[y_true[i]] == "Difetto4" and preds[i] == CLS_TO_IDX["Difetto4"]]
+    correct_d4 = [
+        holdout_items[i]
+        for i in range(len(holdout_items))
+        if CLASSES[y_true[i]] == "Difetto4" and preds[i] == CLS_TO_IDX["Difetto4"]
+    ]
     rng = np.random.default_rng(42)
-    chosen_controls = [correct_d4[j] for j in rng.choice(len(correct_d4), 6, replace=False)]
+    chosen_controls = [
+        correct_d4[j] for j in rng.choice(len(correct_d4), 6, replace=False)
+    ]
 
     print(f"  errors selected: {len(chosen_errors)}, controls: {len(chosen_controls)}")
 
@@ -278,7 +308,9 @@ def main():
     canvas = np.full((canvas_h, canvas_w, 3), 255, dtype=np.uint8)
 
     def put_text(img, text, org, color=(0, 0, 0)):
-        cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
+        cv2.putText(
+            img, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA
+        )
 
     for idx, (gray, cam, overlay, tc, pc, src) in enumerate(panels):
         row = idx // cols_n
@@ -290,17 +322,24 @@ def main():
         cam_rgb = cv2.applyColorMap((cam * 255).astype(np.uint8), cv2.COLORMAP_JET)
         cam_rgb = cv2.cvtColor(cam_rgb, cv2.COLOR_BGR2RGB)
 
-        canvas[y_off:y_off + tile, x_off:x_off + tile] = gray_rgb
-        canvas[y_off:y_off + tile, x_off + tile + gap:x_off + 2*tile + gap] = cam_rgb
-        canvas[y_off:y_off + tile, x_off + 2*tile + 2*gap:x_off + 3*tile + 2*gap] = overlay
+        canvas[y_off : y_off + tile, x_off : x_off + tile] = gray_rgb
+        canvas[y_off : y_off + tile, x_off + tile + gap : x_off + 2 * tile + gap] = (
+            cam_rgb
+        )
+        canvas[
+            y_off : y_off + tile,
+            x_off + 2 * tile + 2 * gap : x_off + 3 * tile + 2 * gap,
+        ] = overlay
 
         marker = "ERR" if tc != pc else "OK "
         color = (200, 0, 0) if tc != pc else (0, 120, 0)
         label = f"{marker} {tc}->{pc} ({src})"
         put_text(canvas, label, (x_off + 2, y_off + tile + 16), color=color)
 
-    cv2.imwrite(str(OUT_DIR / "gradcam_d4_to_d1.png"), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
-    print(f"  saved {OUT_DIR/'gradcam_d4_to_d1.png'}")
+    cv2.imwrite(
+        str(OUT_DIR / "gradcam_d4_to_d1.png"), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR)
+    )
+    print(f"  saved {OUT_DIR / 'gradcam_d4_to_d1.png'}")
 
     # ---- Attention stats comparison ----
     def summarize(group):
@@ -329,12 +368,16 @@ def main():
         json.dump(summary, f, indent=2)
 
     print("\n=== Attention stats ===")
-    print(f"  D4->D1 errors (n={len(stats['d4_to_d1_errors'])}): "
-          f"center_mass={summary['errors_d4_to_d1']['center_mass_mean']:.3f} "
-          f"± {summary['errors_d4_to_d1']['center_mass_std']:.3f}")
-    print(f"  Correct D4    (n={len(stats['correct_d4'])}): "
-          f"center_mass={summary['correct_d4']['center_mass_mean']:.3f} "
-          f"± {summary['correct_d4']['center_mass_std']:.3f}")
+    print(
+        f"  D4->D1 errors (n={len(stats['d4_to_d1_errors'])}): "
+        f"center_mass={summary['errors_d4_to_d1']['center_mass_mean']:.3f} "
+        f"± {summary['errors_d4_to_d1']['center_mass_std']:.3f}"
+    )
+    print(
+        f"  Correct D4    (n={len(stats['correct_d4'])}): "
+        f"center_mass={summary['correct_d4']['center_mass_mean']:.3f} "
+        f"± {summary['correct_d4']['center_mass_std']:.3f}"
+    )
 
     cam_engine.remove_hook()
     print("\nDone.")

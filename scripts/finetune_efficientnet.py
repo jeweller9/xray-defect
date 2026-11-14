@@ -42,7 +42,12 @@ from src.eval import (
     evaluate,
     save_report,
 )
-from src.models import (build_efficientnet_b0, compute_class_weights, get_device, set_train_mode)
+from src.models import (
+    build_efficientnet_b0,
+    compute_class_weights,
+    get_device,
+    set_train_mode,
+)
 
 
 class RIAWELCDataset(Dataset):
@@ -67,20 +72,22 @@ def build_transforms(aug_level="mild"):
     imagenet_std = [0.229, 0.224, 0.225]
 
     ops = [transforms.Resize((224, 224))]
-    
+
     if aug_level in ("mild", "heavy"):
         ops += [
             transforms.RandomRotation(degrees=15, fill=0),
-            transforms.RandomAffine(degrees=0, translate=(0.05, 0.05), scale=(0.95, 1.05), fill=0),
+            transforms.RandomAffine(
+                degrees=0, translate=(0.05, 0.05), scale=(0.95, 1.05), fill=0
+            ),
         ]
     if aug_level == "heavy":
         ops.append(transforms.ColorJitter(brightness=0.2, contrast=0.2))
-        
+
     ops += [
         transforms.ToTensor(),
         transforms.Normalize(mean=imagenet_mean, std=imagenet_std),
     ]
-    
+
     if aug_level == "heavy":
         ops.append(transforms.RandomErasing(p=0.2, scale=(0.02, 0.05), value=0))
 
@@ -154,8 +161,9 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--unfreeze-blocks", type=int, default=2)
-    parser.add_argument("--aug-level", type=str, default="mild",
-                        choices=["none", "mild", "heavy"])
+    parser.add_argument(
+        "--aug-level", type=str, default="mild", choices=["none", "mild", "heavy"]
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--device",
