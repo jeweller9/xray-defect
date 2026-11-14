@@ -1,71 +1,116 @@
+"""FastAPI service - async inference via Celery + RabbitMQ + PostgreSQL."""
+import base64
 import io
-import time
+import uuid
 from contextlib import asynccontextmanager
-from typing import Dict
+from typing import Dict, Optional
 
-import torch
 from fastapi import FastAPI, File, UploadFile, HTTPException
-from fastapi.responses import JSONResponse
 from PIL import Image
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from src.inference import DefectPredictor
-from src.eval import CLASSES
+from api.celery_app import celery_app
+from api.db import init_db, get_session, Prediction
+from api.tasks import predict_image_task
 
-# Global predictor instance
-predictor: DefectPredictor = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Load model on startup
-    global predictor
-    print("Loading model...")
-    predictor = DefectPredictor("models/efficientnet_b0_B_prime.pt")
-    print("Model loaded successfully.")
+    print("Initializing database...")
+    init_db()
+    print("Database ready.")
     yield
-    # Cleanup on shutdown
-    del predictor
+
 
 app = FastAPI(
     title="X-Ray Defect Detection API",
-    description="MLOps service for detecting defects in X-ray images.",
-    version="1.0.0",
-    lifespan=lifespan
+    description=(
+        "Async MLOps service for X-ray defect classification.\n\n"
+        "**Flow:**\n"
+        "1. `POST /predict` — submit image, get `task_id` (202)\n"
+        "2. `GET /predict/{task_id}` — poll for status/result\n"
+    ),
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# Add Prometheus metrics (available at /metrics)
 Instrumentator().instrument(app).expose(app)
+
 
 @app.get("/health")
 async def health():
-    if predictor is None:
-        raise HTTPException(status_code=503, detail="Model not loaded")
-    return {"status": "ok", "model": "efficientnet_b0_B_prime"}
+    return {
+        "status": "ok",
+        "service": "xray-defect-api",
+        "version": "2.0.0",
+    }
 
-@app.post("/predict")
-async def predict(file: UploadFile = File(...)) -> Dict:
-    if predictor is None:
-        raise HTTPException(status_code=503, detail="Model not loaded")
-    
-    # 1. Read image
+
+@app.post("/predict", status_code=202)
+async def submit_prediction(file: UploadFile = File(...)) -> Dict:
+    """Submit image for async inference. Returns task_id for polling."""
+    # Validate image
     try:
         image_data = await file.read()
-        image = Image.open(io.BytesIO(image_data))
+        Image.open(io.BytesIO(image_data)).verify()  # validates it's a real image
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid image file: {str(e)}")
-    
-    # 2. Run inference
-    start_time = time.time()
-    try:
-        result = predictor.predict(image)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference failed: {str(e)}")
-    
-    latency_ms = (time.time() - start_time) * 1000
-    result["latency_ms"] = round(latency_ms, 2)
-    
-    return result
+        raise HTTPException(status_code=400, detail=f"Invalid image: {e}")
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    task_id = str(uuid.uuid4())
+
+    # Create DB record
+    session = get_session()
+    try:
+        pred = Prediction(
+            task_id=task_id,
+            status="pending",
+            filename=file.filename or "unknown",
+        )
+        session.add(pred)
+        session.commit()
+    finally:
+        session.close()
+
+    # Submit to Celery
+    predict_image_task.delay(
+        task_id=task_id,
+        image_b64=base64.b64encode(image_data).decode("ascii"),
+        filename=file.filename or "unknown",
+    )
+
+    return {
+        "task_id": task_id,
+        "status": "pending",
+        "poll_url": f"/predict/{task_id}",
+    }
+
+
+@app.get("/predict/{task_id}")
+async def get_prediction(task_id: str) -> Dict:
+    """Poll prediction status/result."""
+    session = get_session()
+    try:
+        pred = session.get(Prediction, task_id)
+        if pred is None:
+            raise HTTPException(status_code=404, detail="Task not found")
+
+        response = {
+            "task_id": str(pred.task_id),
+            "status": pred.status,
+            "filename": pred.filename,
+            "created_at": pred.created_at.isoformat() if pred.created_at else None,
+            "completed_at": pred.completed_at.isoformat() if pred.completed_at else None,
+        }
+        if pred.status == "completed":
+            response.update({
+                "class_name": pred.class_name,
+                "class_id": pred.class_id,
+                "confidence": pred.confidence,
+                "probabilities": pred.probabilities,
+                "latency_ms": pred.latency_ms,
+            })
+        elif pred.status == "failed":
+            response["error"] = pred.error
+        return response
+    finally:
+        session.close()
