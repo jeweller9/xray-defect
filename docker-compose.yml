@@ -65,5 +65,19 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: "http://api:8000"
+      DATABASE_URL: "postgresql://xray:xray@postgres:5432/xray_db"
+    depends_on:
+      - api
+      - postgres
+    restart: unless-stopped
+
 volumes:
   postgres_data:
