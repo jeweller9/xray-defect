@@ -16,15 +16,14 @@ services:
       retries: 5
     restart: unless-stopped
 
-  rabbitmq:
-    image: rabbitmq:3.13-management-alpine
+  redis:
+    image: redis:7-alpine
     ports:
-      - "5672:5672"     # AMQP
-      - "15672:15672"   # management UI (guest/guest)
+      - "6379:6379"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
       retries: 5
     restart: unless-stopped
 
@@ -40,11 +39,11 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://xray:xray@postgres:5432/xray_db"
-      RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672//"
+      REDIS_URL: "redis://redis:6379/0"
     depends_on:
       postgres:
         condition: service_healthy
-      rabbitmq:
+      redis:
         condition: service_healthy
     restart: unless-stopped
 
@@ -58,11 +57,11 @@ services:
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://xray:xray@postgres:5432/xray_db"
-      RABBITMQ_URL: "amqp://guest:guest@rabbitmq:5672//"
+      REDIS_URL: "redis://redis:6379/0"
     depends_on:
       postgres:
         condition: service_healthy
-      rabbitmq:
+      redis:
         condition: service_healthy
     restart: unless-stopped
 
