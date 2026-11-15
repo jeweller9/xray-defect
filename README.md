@@ -62,8 +62,8 @@ docker compose up --build -d
 Доступные сервисы (после 30-60 секунд ожидания):
 * **UI (Streamlit):** http://localhost:8501
 * **API (Swagger):** http://localhost:8000/docs
-* **Airflow:** http://localhost:8080 (admin / admin)
-* **Grafana:** http://localhost:3000 (admin / admin)
+* **Airflow:** http://localhost:8080 — логин `admin`, пароль из `AIRFLOW_ADMIN_PASSWORD` в `.env`
+* **Grafana:** http://localhost:3000 — логин `admin`, пароль из `GRAFANA_ADMIN_PASSWORD` в `.env`
 
 ## Структура проекта
 * `src/` — код ML-модели (ONNX inference, загрузчики).
