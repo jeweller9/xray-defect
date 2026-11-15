@@ -6,14 +6,13 @@ If accuracy drops dramatically vs. the standard per-image val (0.9856),
 source leakage is confirmed.
 """
 import json
-import re
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import classification_report, accuracy_score, confusion_matrix
 
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
 CLS_TO_IDX = {c: i for i, c in enumerate(CLASSES)}
@@ -99,7 +98,7 @@ print(cm)
 print(f"Classes order: {CLASSES}")
 
 print("\nComparison:")
-print(f"  Standard val (per-image split):    0.9856")
+print("  Standard val (per-image split):    0.9856")
 print(f"  Source-holdout (per-source split): {acc:.4f}")
 print(f"  Gap = {0.9856 - acc:+.4f}")
 
@@ -121,6 +120,6 @@ with open("reports/source_holdout_val.txt", "w") as f:
     f.write(f"\nConfusion matrix (rows=true, cols=pred):\n{cm}\n")
     f.write(f"Classes order: {CLASSES}\n")
     f.write(f"\nSource-holdout accuracy = {acc:.4f}\n")
-    f.write(f"Standard val accuracy  = 0.9856\n")
+    f.write("Standard val accuracy  = 0.9856\n")
     f.write(f"Gap = {0.9856 - acc:+.4f}\n")
 print("\nSaved: reports/source_holdout_val.txt")

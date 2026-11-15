@@ -2,11 +2,12 @@
 import time
 from datetime import datetime
 from pathlib import Path
+
 from PIL import Image
-from prometheus_client import Histogram, Counter
+from prometheus_client import Counter, Histogram
 
 from api.celery_app import celery_app
-from api.db import get_session, Prediction
+from api.db import Prediction, get_session
 from src.inference import DefectPredictor
 
 # Worker metrics (Prometheus, B3)

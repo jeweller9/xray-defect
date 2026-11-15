@@ -1,7 +1,9 @@
 """Hourly ETL: aggregate prediction metrics into metrics_mart for Grafana."""
 import os
-import psycopg2
 from datetime import datetime, timedelta
+
+import psycopg2
+
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 

@@ -1,5 +1,6 @@
 """Celery application configuration using Redis as broker."""
 import os
+
 from celery import Celery
 from prometheus_client import start_http_server
 

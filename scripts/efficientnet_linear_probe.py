@@ -11,17 +11,17 @@ import json
 import time
 from pathlib import Path
 
+import joblib
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
-from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 from PIL import Image
 from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report, confusion_matrix
-import joblib
+from sklearn.preprocessing import StandardScaler
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
+from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
@@ -178,7 +178,7 @@ def main():
     )
 
     print("\n=== Comparison with classical baseline ===")
-    print(f"Classical (HOG+SVM): 0.5422 [0.5297, 0.5543]")
+    print("Classical (HOG+SVM): 0.5422 [0.5297, 0.5543]")
     print(f"EfficientNet-B0 LP: {acc:.4f} [{lo:.4f}, {hi:.4f}]")
     print(f"Delta: {acc - 0.5422:+.4f}")
 

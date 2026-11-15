@@ -6,11 +6,15 @@ Uses AdaBN (Adaptive Batch Normalization) for domain adaptation:
     and adapts it to the X-ray intensity distribution.
 """
 from __future__ import annotations
+
 from collections import Counter
+
 import torch
 import torch.nn as nn
-from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
+from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
+
 from src.eval import CLASSES
+
 
 def build_efficientnet_b0(num_classes: int = 4, unfreeze_last_blocks: int = 2) -> nn.Module:
     model = efficientnet_b0(weights=EfficientNet_B0_Weights.IMAGENET1K_V1)
@@ -37,19 +41,22 @@ def build_efficientnet_b0(num_classes: int = 4, unfreeze_last_blocks: int = 2) -
     return model
 
 def compute_class_weights(items: list[dict], boost: dict[str, float] | None = None) -> torch.Tensor:
-    if boost is None: boost = {}
+    if boost is None:
+        boost = {}
     counts = Counter(it["class"] for it in items)
     n = sum(counts.values())
     k = len(CLASSES)
     weights = [n / (k * counts[cls]) * boost.get(cls, 1.0) for cls in CLASSES]
     weights = torch.tensor(weights, dtype=torch.float32)
     print(f"Class counts:  {dict(counts)}")
-    print(f"Class weights: {dict(zip(CLASSES, [round(float(w), 3) for w in weights]))}")
+    print(f"Class weights: {dict(zip(CLASSES, [round(float(w), 3) for w in weights], strict=False))}")
     return weights
 
 def get_device() -> str:
-    if torch.backends.mps.is_available(): return "mps"
-    if torch.cuda.is_available(): return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    if torch.cuda.is_available():
+        return "cuda"
     return "cpu"
 
 def set_train_mode(model: nn.Module) -> None:

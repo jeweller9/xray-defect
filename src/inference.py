@@ -40,5 +40,5 @@ class DefectPredictor:
             "class_name": CLASSES[pred_idx],
             "class_id": pred_idx,
             "confidence": float(probs[pred_idx]),
-            "probabilities": {c: float(p) for c, p in zip(CLASSES, probs)},
+            "probabilities": {c: float(p) for c, p in zip(CLASSES, probs, strict=False)},
         }

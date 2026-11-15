@@ -19,7 +19,6 @@ Outputs:
 """
 
 import json
-import sys
 from pathlib import Path
 
 import cv2
@@ -27,19 +26,17 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
 from src.eval import (
     CLASSES,
     CLS_TO_IDX,
-    HOLDOUT_SOURCES,
     load_items,
     source_holdout_indices,
     source_prefix,
 )
-from src.models import build_efficientnet_b0, get_device, set_train_mode
-
+from src.models import build_efficientnet_b0, get_device
 
 CKPT = "models/efficientnet_b0_B_prime.pt"
 MODEL_CFG = {"unfreeze_last_blocks": 2, "num_classes": 4}
@@ -186,7 +183,7 @@ def main():
     # ---- Misclassification table ----
     print("\n[3/6] Saving misclassifications...")
     rows = []
-    for i, (yt, yp) in enumerate(zip(y_true, preds)):
+    for i, (yt, yp) in enumerate(zip(y_true, preds, strict=False)):
         if yt != yp:
             it = holdout_items[i]
             rows.append(
@@ -227,7 +224,7 @@ def main():
     # How many D4 total per source in holdout?
     d4_holdout_by_src = Counter(
         source_prefix(it["path"])
-        for it, yt in zip(holdout_items, y_true)
+        for it, yt in zip(holdout_items, y_true, strict=False)
         if CLASSES[yt] == "Difetto4"
     )
     print("\n  D4 holdout composition (for reference):")

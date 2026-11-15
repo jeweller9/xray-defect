@@ -4,12 +4,12 @@ import time
 from pathlib import Path
 
 import cv2
-import numpy as np
 import joblib
+import numpy as np
 from skimage.feature import hog
-from sklearn.svm import LinearSVC
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import LinearSVC
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]

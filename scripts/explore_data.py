@@ -1,7 +1,8 @@
 """Save sample images per class and print dataset statistics."""
 import json
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
+
 from PIL import Image
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"

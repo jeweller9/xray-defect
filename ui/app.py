@@ -1,14 +1,13 @@
 """Streamlit UI for X-Ray Defect Detection (inference + analytics)."""
-import io
+import os
 import time
 
 import pandas as pd
 import plotly.express as px
+import psycopg2
 import requests
 import streamlit as st
 from PIL import Image
-import psycopg2
-import os
 
 API_URL = os.getenv("API_URL", "http://api:8000")
 API_KEY = os.getenv("API_KEY", "")

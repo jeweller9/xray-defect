@@ -3,9 +3,7 @@ import os
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (
-    create_engine, Column, String, Float, Integer, DateTime, JSON
-)
+from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, create_engine
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, sessionmaker
 

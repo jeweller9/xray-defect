@@ -18,8 +18,8 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms
 
-from src.eval import CLASSES, CLS_TO_IDX, load_items, source_holdout_indices, source_prefix
-from src.models import build_efficientnet_b0, set_train_mode
+from src.eval import CLS_TO_IDX
+from src.models import build_efficientnet_b0
 
 CKPT = "models/efficientnet_b0_B_prime.pt"
 MODEL_CFG = {"unfreeze_last_blocks": 2, "num_classes": 4}

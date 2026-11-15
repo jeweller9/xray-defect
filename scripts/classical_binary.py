@@ -1,13 +1,14 @@
 """Sanity check: binary (defect vs no-defect) with same HOG+LinearSVC pipeline."""
-import json, time
+import json
+import time
 from pathlib import Path
+
 import cv2
 import numpy as np
-import joblib
 from skimage.feature import hog
-from sklearn.svm import LinearSVC
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import LinearSVC
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"
 IMG_SIZE = 128

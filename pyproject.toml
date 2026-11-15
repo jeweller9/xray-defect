@@ -1,0 +1,30 @@
+[tool.ruff]
+# Python 3.11 для совместимости с контейнерами
+target-version = "py311"
+line-length = 100
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "data",
+    "models",
+    "airflow/logs",
+    "monitoring",
+]
+
+[tool.ruff.lint]
+# Базовая проверка: E (pycodestyle), F (pyflakes), I (isort), UP (pyupgrade), B (bugbear)
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "E501",   # line too long — уже контролируется line-length
+    "B008",   # Depends() в default arg — это норма для FastAPI
+    "UP007",  # Union[X, Y] vs X | Y — для py3.10+ оба валидны
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["api", "src", "ui"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

@@ -4,14 +4,12 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Dict
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Header, Depends
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from PIL import Image
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from api.celery_app import celery_app
-from api.db import init_db, get_session, Prediction
+from api.db import Prediction, get_session, init_db
 from api.tasks import predict_image_task
 
 # Shared volume with the worker (mounted via docker-compose)
@@ -64,7 +62,7 @@ async def health():
 
 
 @app.post("/predict", status_code=202, dependencies=[Depends(verify_api_key)])
-async def submit_prediction(file: UploadFile = File(...)) -> Dict:
+async def submit_prediction(file: UploadFile = File(...)) -> dict:
     """Submit image for async inference. Saves file to disk, enqueues path only."""
     # Validate image
     try:
@@ -78,7 +76,7 @@ async def submit_prediction(file: UploadFile = File(...)) -> Dict:
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid image: {e}")
+        raise HTTPException(status_code=400, detail=f"Invalid image: {e}") from None
 
     task_id = str(uuid.uuid4())
 
@@ -114,7 +112,7 @@ async def submit_prediction(file: UploadFile = File(...)) -> Dict:
 
 
 @app.get("/predict/{task_id}")
-async def get_prediction(task_id: str) -> Dict:
+async def get_prediction(task_id: str) -> dict:
     """Poll prediction status/result."""
     session = get_session()
     try:
