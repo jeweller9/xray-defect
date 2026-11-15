@@ -53,7 +53,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    command: celery -A api.celery_app worker --loglevel=info --concurrency=2
+    command: celery -A api.celery_app worker --loglevel=info --pool=solo
     volumes:
       - ./models:/app/models
     ports:
