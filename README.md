@@ -55,11 +55,7 @@ flowchart TD
 ```bash
 git clone https://github.com/jeweller9/xray-defect.git
 cd xray-defect
-
-# 1. Скачиваем модель из DVC-хранилища (обязательно!)
 dvc pull
-
-# 2. Поднимаем всю систему
 docker compose up --build -d
 ```
 
