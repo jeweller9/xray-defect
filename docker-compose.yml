@@ -53,9 +53,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    command: celery -A api.celery_app worker --loglevel=info --concurrency=2
+    command: celery -A api.celery_app worker --loglevel=info --pool=solo
     volumes:
       - ./models:/app/models
+    ports:
+      - "9091:9091"
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"

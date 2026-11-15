@@ -3,17 +3,18 @@ import base64
 import io
 import time
 from datetime import datetime
-
 from PIL import Image
+from prometheus_client import Histogram, Counter
 
 from api.celery_app import celery_app
 from api.db import get_session, Prediction
 from src.inference import DefectPredictor
 
+# Worker metrics (Prometheus, B3)
+INFERENCE_LATENCY = Histogram('worker_inference_latency_seconds', 'Inference latency in seconds')
+INFERENCE_ERRORS = Counter('worker_inference_errors_total', 'Total inference errors')
 
-# Model loaded once per worker process (not per task)
 _predictor: DefectPredictor | None = None
-
 
 def get_predictor() -> DefectPredictor:
     global _predictor
@@ -22,7 +23,6 @@ def get_predictor() -> DefectPredictor:
         _predictor = DefectPredictor("models/efficientnet_b0_B_prime.onnx")
         print("[worker] Model loaded.")
     return _predictor
-
 
 def _update_status(task_id: str, status: str, **fields):
     session = get_session()
@@ -39,24 +39,26 @@ def _update_status(task_id: str, status: str, **fields):
     finally:
         session.close()
 
-
 @celery_app.task(bind=True, name="predict_image")
 def predict_image_task(self, task_id: str, image_b64: str, filename: str):
-    """Run inference on an image and update the DB record."""
     _update_status(task_id, "processing")
-
     try:
         image_bytes = base64.b64decode(image_b64)
         image = Image.open(io.BytesIO(image_bytes))
-
         predictor = get_predictor()
-        t0 = time.time()
-        result = predictor.predict(image)
-        latency_ms = (time.time() - t0) * 1000
 
+        start = time.time()
+        try:
+            result = predictor.predict(image)
+        except Exception:
+            INFERENCE_ERRORS.inc()
+            raise
+        finally:
+            INFERENCE_LATENCY.observe(time.time() - start)
+
+        latency_ms = (time.time() - start) * 1000
         _update_status(
-            task_id,
-            "completed",
+            task_id, "completed",
             class_name=result["class_name"],
             class_id=result["class_id"],
             confidence=result["confidence"],
@@ -65,7 +67,6 @@ def predict_image_task(self, task_id: str, image_b64: str, filename: str):
         )
         print(f"[worker] task {task_id} done: {result['class_name']} ({latency_ms:.0f}ms)")
         return {"task_id": task_id, "status": "completed"}
-
     except Exception as e:
         _update_status(task_id, "failed", error=str(e))
         print(f"[worker] task {task_id} failed: {e}")
