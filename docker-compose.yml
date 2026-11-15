@@ -19,7 +19,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --requirepass ${REDIS_PASSWORD}
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes --maxmemory-policy noeviction
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -38,10 +38,12 @@ services:
       - "8000:8000"
     volumes:
       - ./models:/app/models
+      - ./data/uploads:/app/uploads
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      UPLOAD_DIR: "/app/uploads"
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,12 +58,14 @@ services:
     command: celery -A api.celery_app worker --loglevel=info --pool=solo
     volumes:
       - ./models:/app/models
+      - ./data/uploads:/app/uploads
     ports:
       - "9091:9091"
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      UPLOAD_DIR: "/app/uploads"
     depends_on:
       postgres:
         condition: service_healthy

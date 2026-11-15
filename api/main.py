@@ -1,9 +1,10 @@
-"""FastAPI service - async inference via Celery + RabbitMQ + PostgreSQL."""
-import base64
+"""FastAPI service - async inference via Celery + Redis + PostgreSQL."""
 import io
+import os
 import uuid
 from contextlib import asynccontextmanager
-from typing import Dict, Optional
+from pathlib import Path
+from typing import Dict
 
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from PIL import Image
@@ -13,11 +14,18 @@ from api.celery_app import celery_app
 from api.db import init_db, get_session, Prediction
 from api.tasks import predict_image_task
 
+# Shared volume with the worker (mounted via docker-compose)
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/app/uploads"))
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("Initializing database...")
     init_db()
+    print(f"Upload directory: {UPLOAD_DIR}")
     print("Database ready.")
     yield
 
@@ -30,7 +38,7 @@ app = FastAPI(
         "1. `POST /predict` — submit image, get `task_id` (202)\n"
         "2. `GET /predict/{task_id}` — poll for status/result\n"
     ),
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
@@ -42,21 +50,32 @@ async def health():
     return {
         "status": "ok",
         "service": "xray-defect-api",
-        "version": "2.0.0",
+        "version": "2.1.0",
     }
 
 
 @app.post("/predict", status_code=202)
 async def submit_prediction(file: UploadFile = File(...)) -> Dict:
-    """Submit image for async inference. Returns task_id for polling."""
+    """Submit image for async inference. Saves file to disk, enqueues path only."""
     # Validate image
     try:
         image_data = await file.read()
-        Image.open(io.BytesIO(image_data)).verify()  # validates it's a real image
+        if len(image_data) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large (max {MAX_FILE_SIZE // 1024 // 1024} MB)",
+            )
+        Image.open(io.BytesIO(image_data)).verify()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid image: {e}")
 
     task_id = str(uuid.uuid4())
+
+    # Save image to shared volume (worker reads from the same path)
+    file_path = UPLOAD_DIR / f"{task_id}.png"
+    file_path.write_bytes(image_data)
 
     # Create DB record
     session = get_session()
@@ -71,10 +90,10 @@ async def submit_prediction(file: UploadFile = File(...)) -> Dict:
     finally:
         session.close()
 
-    # Submit to Celery
+    # Enqueue Celery task with path only (not base64)
     predict_image_task.delay(
         task_id=task_id,
-        image_b64=base64.b64encode(image_data).decode("ascii"),
+        image_path=str(file_path),
         filename=file.filename or "unknown",
     )
 
