@@ -3,3 +3,5 @@ FROM apache/airflow:2.8.1-python3.11
 # Install DB driver for our DAG to write to Postgres
 USER airflow
 RUN pip install --no-cache-dir psycopg2-binary
+
+# Base image already runs as `airflow` user (UID 50000), no need for USER directive

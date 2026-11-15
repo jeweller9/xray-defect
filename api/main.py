@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict
 
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Header, Depends
 from PIL import Image
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -19,6 +19,15 @@ UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/app/uploads"))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
+API_KEY = os.getenv("API_KEY", "")
+
+
+async def verify_api_key(x_api_key: str = Header(None, alias="X-API-Key")):
+    """Validate X-API-Key header. If API_KEY is not set, auth is disabled (dev mode)."""
+    if not API_KEY:
+        return  # dev mode: no auth
+    if x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 
 
 @asynccontextmanager
@@ -54,7 +63,7 @@ async def health():
     }
 
 
-@app.post("/predict", status_code=202)
+@app.post("/predict", status_code=202, dependencies=[Depends(verify_api_key)])
 async def submit_prediction(file: UploadFile = File(...)) -> Dict:
     """Submit image for async inference. Saves file to disk, enqueues path only."""
     # Validate image
