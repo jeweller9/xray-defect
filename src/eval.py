@@ -13,6 +13,7 @@ Exports:
     evaluate()               - full report: accuracy, per-class P/R/F1, CM
     save_report()            - write text report to disk
 """
+
 from __future__ import annotations
 
 import json
@@ -39,9 +40,9 @@ def source_prefix(path: str | Path) -> str:
     return Path(path).name.split("_")[0]
 
 
-def source_holdout_indices(items: list[dict],
-                           holdout_sources: set[str] | None = None
-                           ) -> tuple[list[int], list[int]]:
+def source_holdout_indices(
+    items: list[dict], holdout_sources: set[str] | None = None
+) -> tuple[list[int], list[int]]:
     """Split items into (train_idx, holdout_idx) by source prefix.
 
     items: list of {"path": str, "class": str}
@@ -65,8 +66,7 @@ def source_holdout_indices(items: list[dict],
     return train_idx, holdout_idx
 
 
-def load_items(split_json: str, splits: tuple[str, ...] = ("train", "val")
-               ) -> list[dict]:
+def load_items(split_json: str, splits: tuple[str, ...] = ("train", "val")) -> list[dict]:
     """Concatenate multiple splits from the frozen split JSON."""
     with open(split_json) as f:
         data = json.load(f)
@@ -76,8 +76,9 @@ def load_items(split_json: str, splits: tuple[str, ...] = ("train", "val")
     return items
 
 
-def bootstrap_ci(y_true, y_pred, metric_fn=None, n_boot: int = 1000,
-                 alpha: float = 0.05, seed: int = 42) -> tuple[float, float, float]:
+def bootstrap_ci(
+    y_true, y_pred, metric_fn=None, n_boot: int = 1000, alpha: float = 0.05, seed: int = 42
+) -> tuple[float, float, float]:
     """Return (point, lo, hi) for a metric.
 
     Default metric: accuracy. Pass metric_fn(y_true, y_pred) -> float for others.
@@ -89,14 +90,19 @@ def bootstrap_ci(y_true, y_pred, metric_fn=None, n_boot: int = 1000,
     n = len(y_true)
     rng = np.random.default_rng(seed)
     point = metric_fn(y_true, y_pred)
-    vals = [metric_fn(y_true[idx], y_pred[idx])
-            for idx in (rng.integers(0, n, n) for _ in range(n_boot))]
+    vals = [
+        metric_fn(y_true[idx], y_pred[idx])
+        for idx in (rng.integers(0, n, n) for _ in range(n_boot))
+    ]
     vals = np.asarray(vals)
-    return point, float(np.percentile(vals, 100 * alpha / 2)), float(np.percentile(vals, 100 * (1 - alpha / 2)))
+    return (
+        point,
+        float(np.percentile(vals, 100 * alpha / 2)),
+        float(np.percentile(vals, 100 * (1 - alpha / 2))),
+    )
 
 
-def evaluate(y_true, y_pred, title: str = "",
-             include_ci: bool = True) -> dict:
+def evaluate(y_true, y_pred, title: str = "", include_ci: bool = True) -> dict:
     """Full classification report as dict + printed summary."""
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
@@ -107,17 +113,18 @@ def evaluate(y_true, y_pred, title: str = "",
     else:
         acc, acc_lo, acc_hi = accuracy_score(y_true, y_pred), float("nan"), float("nan")
 
-    p, r, f1, sup = precision_recall_fscore_support(
-        y_true, y_pred, labels=labels, zero_division=0)
+    p, r, f1, sup = precision_recall_fscore_support(y_true, y_pred, labels=labels, zero_division=0)
     macro_f1 = float(f1.mean())
 
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     report_txt = classification_report(
-        y_true, y_pred, target_names=CLASSES, digits=4, zero_division=0)
+        y_true, y_pred, target_names=CLASSES, digits=4, zero_division=0
+    )
 
     print(f"\n=== {title or 'Evaluation'} ===")
-    print(f"Accuracy = {acc:.4f}"
-          + (f" [95% CI: {acc_lo:.4f}, {acc_hi:.4f}]" if include_ci else ""))
+    print(
+        f"Accuracy = {acc:.4f}" + (f" [95% CI: {acc_lo:.4f}, {acc_hi:.4f}]" if include_ci else "")
+    )
     print(f"Macro F1 = {macro_f1:.4f}")
     print(report_txt)
     print("Confusion matrix (rows=true, cols=pred, order=ND/D1/D2/D4):")
@@ -146,8 +153,7 @@ def save_report(result: dict, out_path: str | Path) -> None:
         f.write(f"Samples: {result['n']}\n")
         ci = result.get("accuracy_ci")
         if ci:
-            f.write(f"Accuracy: {result['accuracy']:.4f} "
-                    f"[95% CI: {ci[0]:.4f}, {ci[1]:.4f}]\n")
+            f.write(f"Accuracy: {result['accuracy']:.4f} " f"[95% CI: {ci[0]:.4f}, {ci[1]:.4f}]\n")
         else:
             f.write(f"Accuracy: {result['accuracy']:.4f}\n")
         f.write(f"Macro F1: {result['macro_f1']:.4f}\n\n")

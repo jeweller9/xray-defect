@@ -5,6 +5,7 @@ Trains LogisticRegression on train sources, evaluates on fully disjoint sources.
 If accuracy drops dramatically vs. the standard per-image val (0.9856),
 source leakage is confirmed.
 """
+
 import json
 from collections import Counter
 from pathlib import Path

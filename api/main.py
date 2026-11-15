@@ -1,4 +1,5 @@
 """FastAPI service - async inference via Celery + Redis + PostgreSQL."""
+
 import io
 import os
 import uuid
@@ -128,13 +129,15 @@ async def get_prediction(task_id: str) -> dict:
             "completed_at": pred.completed_at.isoformat() if pred.completed_at else None,
         }
         if pred.status == "completed":
-            response.update({
-                "class_name": pred.class_name,
-                "class_id": pred.class_id,
-                "confidence": pred.confidence,
-                "probabilities": pred.probabilities,
-                "latency_ms": pred.latency_ms,
-            })
+            response.update(
+                {
+                    "class_name": pred.class_name,
+                    "class_id": pred.class_id,
+                    "confidence": pred.confidence,
+                    "probabilities": pred.probabilities,
+                    "latency_ms": pred.latency_ms,
+                }
+            )
         elif pred.status == "failed":
             response["error"] = pred.error
         return response

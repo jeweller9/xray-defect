@@ -1,4 +1,5 @@
 """Celery tasks for asynchronous inference (reads image from disk)."""
+
 import time
 from datetime import datetime
 from pathlib import Path
@@ -11,8 +12,8 @@ from api.db import Prediction, get_session
 from src.inference import DefectPredictor
 
 # Worker metrics (Prometheus, B3)
-INFERENCE_LATENCY = Histogram('worker_inference_latency_seconds', 'Inference latency in seconds')
-INFERENCE_ERRORS = Counter('worker_inference_errors_total', 'Total inference errors')
+INFERENCE_LATENCY = Histogram("worker_inference_latency_seconds", "Inference latency in seconds")
+INFERENCE_ERRORS = Counter("worker_inference_errors_total", "Total inference errors")
 
 _predictor: DefectPredictor | None = None
 
@@ -67,7 +68,8 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
 
         latency_ms = (time.time() - start) * 1000
         _update_status(
-            task_id, "completed",
+            task_id,
+            "completed",
             class_name=result["class_name"],
             class_id=result["class_id"],
             confidence=result["confidence"],

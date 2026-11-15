@@ -76,9 +76,7 @@ def build_transforms(aug_level="mild"):
     if aug_level in ("mild", "heavy"):
         ops += [
             transforms.RandomRotation(degrees=15, fill=0),
-            transforms.RandomAffine(
-                degrees=0, translate=(0.05, 0.05), scale=(0.95, 1.05), fill=0
-            ),
+            transforms.RandomAffine(degrees=0, translate=(0.05, 0.05), scale=(0.95, 1.05), fill=0),
         ]
     if aug_level == "heavy":
         ops.append(transforms.ColorJitter(brightness=0.2, contrast=0.2))
@@ -161,9 +159,7 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--unfreeze-blocks", type=int, default=2)
-    parser.add_argument(
-        "--aug-level", type=str, default="mild", choices=["none", "mild", "heavy"]
-    )
+    parser.add_argument("--aug-level", type=str, default="mild", choices=["none", "mild", "heavy"])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--device",
@@ -203,21 +199,17 @@ def main():
     )
 
     print("\n[3/6] Building model, loss, optimizer...")
-    model = build_efficientnet_b0(
-        num_classes=4, unfreeze_last_blocks=args.unfreeze_blocks
-    ).to(device)
+    model = build_efficientnet_b0(num_classes=4, unfreeze_last_blocks=args.unfreeze_blocks).to(
+        device
+    )
     class_weights = compute_class_weights(train_items).to(device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
     backbone_params = [
-        p
-        for n, p in model.named_parameters()
-        if p.requires_grad and not n.startswith("classifier")
+        p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("classifier")
     ]
     head_params = [
-        p
-        for n, p in model.named_parameters()
-        if p.requires_grad and n.startswith("classifier")
+        p for n, p in model.named_parameters() if p.requires_grad and n.startswith("classifier")
     ]
     optimizer = torch.optim.AdamW(
         [
@@ -230,9 +222,7 @@ def main():
         optimizer, T_max=args.epochs, eta_min=1e-6
     )
 
-    print(
-        f"\n[4/6] Training ({args.epochs} epochs, early stop patience {args.patience})..."
-    )
+    print(f"\n[4/6] Training ({args.epochs} epochs, early stop patience {args.patience})...")
     Path("models").mkdir(exist_ok=True)
     Path("reports").mkdir(exist_ok=True)
 
@@ -244,9 +234,7 @@ def main():
     for epoch in range(1, args.epochs + 1):
         print(f"\n--- Epoch {epoch}/{args.epochs} ---")
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(
-            model, train_loader, criterion, optimizer, device
-        )
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device)
         y_ho, y_pred_ho = predict(model, holdout_loader, device)
         holdout_acc = accuracy_score(y_ho, y_pred_ho)
         scheduler.step()
@@ -272,9 +260,7 @@ def main():
             best_epoch = epoch
             epochs_without_improvement = 0
             torch.save(model.state_dict(), "models/efficientnet_b0_finetuned.pt")
-            print(
-                f"  ✓ new best (holdout_acc={best_holdout_acc:.4f}), checkpoint saved"
-            )
+            print(f"  ✓ new best (holdout_acc={best_holdout_acc:.4f}), checkpoint saved")
         else:
             epochs_without_improvement += 1
             print(f"  no improvement ({epochs_without_improvement}/{args.patience})")

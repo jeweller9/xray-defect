@@ -198,20 +198,14 @@ def main():
     import csv
 
     with open(OUT_DIR / "misclassified_B_prime.csv", "w", newline="") as f:
-        writer = csv.DictWriter(
-            f, fieldnames=["path", "source", "true_class", "pred_class"]
-        )
+        writer = csv.DictWriter(f, fieldnames=["path", "source", "true_class", "pred_class"])
         writer.writeheader()
         writer.writerows(rows)
     print(f"  saved {len(rows)} errors to {OUT_DIR / 'misclassified_B_prime.csv'}")
 
     # ---- D4->D1 source distribution ----
     print("\n[4/6] Source distribution of D4->D1 errors:")
-    d4_to_d1 = [
-        r
-        for r in rows
-        if r["true_class"] == "Difetto4" and r["pred_class"] == "Difetto1"
-    ]
+    d4_to_d1 = [r for r in rows if r["true_class"] == "Difetto4" and r["pred_class"] == "Difetto1"]
     from collections import Counter
 
     src_counts = Counter(r["source"] for r in d4_to_d1)
@@ -249,9 +243,7 @@ def main():
         if CLASSES[y_true[i]] == "Difetto4" and preds[i] == CLS_TO_IDX["Difetto4"]
     ]
     rng = np.random.default_rng(42)
-    chosen_controls = [
-        correct_d4[j] for j in rng.choice(len(correct_d4), 6, replace=False)
-    ]
+    chosen_controls = [correct_d4[j] for j in rng.choice(len(correct_d4), 6, replace=False)]
 
     print(f"  errors selected: {len(chosen_errors)}, controls: {len(chosen_controls)}")
 
@@ -305,9 +297,7 @@ def main():
     canvas = np.full((canvas_h, canvas_w, 3), 255, dtype=np.uint8)
 
     def put_text(img, text, org, color=(0, 0, 0)):
-        cv2.putText(
-            img, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA
-        )
+        cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
 
     for idx, (gray, cam, overlay, tc, pc, src) in enumerate(panels):
         row = idx // cols_n
@@ -320,9 +310,7 @@ def main():
         cam_rgb = cv2.cvtColor(cam_rgb, cv2.COLOR_BGR2RGB)
 
         canvas[y_off : y_off + tile, x_off : x_off + tile] = gray_rgb
-        canvas[y_off : y_off + tile, x_off + tile + gap : x_off + 2 * tile + gap] = (
-            cam_rgb
-        )
+        canvas[y_off : y_off + tile, x_off + tile + gap : x_off + 2 * tile + gap] = cam_rgb
         canvas[
             y_off : y_off + tile,
             x_off + 2 * tile + 2 * gap : x_off + 3 * tile + 2 * gap,
@@ -333,9 +321,7 @@ def main():
         label = f"{marker} {tc}->{pc} ({src})"
         put_text(canvas, label, (x_off + 2, y_off + tile + 16), color=color)
 
-    cv2.imwrite(
-        str(OUT_DIR / "gradcam_d4_to_d1.png"), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR)
-    )
+    cv2.imwrite(str(OUT_DIR / "gradcam_d4_to_d1.png"), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
     print(f"  saved {OUT_DIR / 'gradcam_d4_to_d1.png'}")
 
     # ---- Attention stats comparison ----

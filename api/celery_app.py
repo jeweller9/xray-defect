@@ -1,4 +1,5 @@
 """Celery application configuration using Redis as broker."""
+
 import os
 
 from celery import Celery

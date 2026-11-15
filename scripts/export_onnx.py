@@ -1,4 +1,5 @@
 """Export EfficientNet-B0 to ONNX using legacy TorchScript exporter (dynamo=False)."""
+
 import os
 
 import torch
@@ -25,7 +26,7 @@ torch.onnx.export(
     dynamic_axes={"input": {0: "batch"}, "logits": {0: "batch"}},
     opset_version=17,
     do_constant_folding=True,
-    dynamo=False,   # force legacy TorchScript exporter
+    dynamo=False,  # force legacy TorchScript exporter
 )
 
 size_mb = os.path.getsize(ONNX_OUT) / (1024 * 1024)

@@ -1,4 +1,5 @@
 """Streamlit UI for X-Ray Defect Detection (inference + analytics)."""
+
 import os
 import time
 
@@ -50,10 +51,19 @@ def fetch_predictions(limit=100):
                 (limit,),
             )
             rows = cur.fetchall()
-        df = pd.DataFrame(rows, columns=[
-            "task_id", "status", "filename", "class_name", "confidence",
-            "latency_ms", "created_at", "completed_at"
-        ])
+        df = pd.DataFrame(
+            rows,
+            columns=[
+                "task_id",
+                "status",
+                "filename",
+                "class_name",
+                "confidence",
+                "latency_ms",
+                "created_at",
+                "completed_at",
+            ],
+        )
         return df
     finally:
         conn.close()
@@ -103,8 +113,11 @@ with tab_predict:
         )
         if uploaded is not None:
             img = Image.open(uploaded).convert("L")
-            st.image(img, caption=f"{uploaded.name} ({img.size[0]}×{img.size[1]})",
-                     use_container_width=True)
+            st.image(
+                img,
+                caption=f"{uploaded.name} ({img.size[0]}×{img.size[1]})",
+                use_container_width=True,
+            )
 
     with col2:
         st.subheader("Prediction")
@@ -133,18 +146,25 @@ with tab_predict:
                     )
 
                     probs = result["probabilities"]
-                    df_probs = pd.DataFrame({
-                        "class": list(probs.keys()),
-                        "probability": list(probs.values()),
-                    })
+                    df_probs = pd.DataFrame(
+                        {
+                            "class": list(probs.keys()),
+                            "probability": list(probs.values()),
+                        }
+                    )
                     fig = px.bar(
-                        df_probs, x="probability", y="class", orientation="h",
-                        color="class", color_discrete_map=CLASS_COLORS,
+                        df_probs,
+                        x="probability",
+                        y="class",
+                        orientation="h",
+                        color="class",
+                        color_discrete_map=CLASS_COLORS,
                         title="Probability distribution",
                         range_x=[0, 1],
                     )
-                    fig.update_layout(showlegend=False, height=280,
-                                      margin=dict(t=40, b=20, l=20, r=20))
+                    fig.update_layout(
+                        showlegend=False, height=280, margin=dict(t=40, b=20, l=20, r=20)
+                    )
                     st.plotly_chart(fig, use_container_width=True)
 
                     st.success(f"task_id: `{result['task_id']}`")
@@ -185,8 +205,12 @@ with tab_history:
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Total predictions", len(df))
     k2.metric("Completed", len(completed), delta=f"{len(completed)/len(df):.0%}")
-    k3.metric("Failed", len(failed), delta=None if len(failed) == 0 else f"{len(failed)/len(df):.0%}",
-              delta_color="inverse")
+    k3.metric(
+        "Failed",
+        len(failed),
+        delta=None if len(failed) == 0 else f"{len(failed)/len(df):.0%}",
+        delta_color="inverse",
+    )
     if len(completed) > 0:
         k4.metric("Avg latency", f"{completed['latency_ms'].mean():.1f} ms")
     else:
@@ -202,8 +226,11 @@ with tab_history:
             class_counts = completed["class_name"].value_counts().reset_index()
             class_counts.columns = ["class", "count"]
             fig = px.pie(
-                class_counts, values="count", names="class",
-                color="class", color_discrete_map=CLASS_COLORS,
+                class_counts,
+                values="count",
+                names="class",
+                color="class",
+                color_discrete_map=CLASS_COLORS,
                 title="Class distribution (completed only)",
                 hole=0.4,
             )
@@ -211,7 +238,9 @@ with tab_history:
 
         with col_b:
             fig = px.histogram(
-                completed, x="latency_ms", nbins=30,
+                completed,
+                x="latency_ms",
+                nbins=30,
                 title="Latency distribution (ms)",
                 color_discrete_sequence=["#1f77b4"],
             )
@@ -222,8 +251,11 @@ with tab_history:
         st.subheader("Confidence over time")
         completed_sorted = completed.sort_values("created_at")
         fig = px.line(
-            completed_sorted, x="created_at", y="confidence",
-            color="class_name", color_discrete_map=CLASS_COLORS,
+            completed_sorted,
+            x="created_at",
+            y="confidence",
+            color="class_name",
+            color_discrete_map=CLASS_COLORS,
             markers=True,
         )
         fig.update_layout(yaxis_range=[0, 1], height=300)
@@ -251,8 +283,7 @@ with tab_history:
     ]
 
     st.dataframe(
-        filtered[["created_at", "filename", "status", "class_name",
-                  "confidence", "latency_ms"]],
+        filtered[["created_at", "filename", "status", "class_name", "confidence", "latency_ms"]],
         use_container_width=True,
         height=300,
     )

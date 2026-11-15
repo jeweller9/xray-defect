@@ -1,4 +1,5 @@
 """Shared data loading for RIAWELC classification."""
+
 import json
 
 import numpy as np

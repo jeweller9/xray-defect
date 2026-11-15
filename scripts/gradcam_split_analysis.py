@@ -7,6 +7,7 @@ recomputes stats + saves a side-by-side montage per group.
 Reads reports/gradcam_stats.json and reports/misclassified_B_prime.csv.
 Regenerates Grad-CAM only for the two subsets.
 """
+
 import csv
 import json
 from pathlib import Path
@@ -28,11 +29,13 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 OUT_DIR = Path("reports")
 THRESHOLD = 0.4
 
-transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
-])
+transform = transforms.Compose(
+    [
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+    ]
+)
 
 
 class GradCAM:
@@ -40,9 +43,11 @@ class GradCAM:
         self.model = model
         self.activations = None
         self._hook = target_layer.register_forward_hook(self._save)
+
     def _save(self, m, i, o):
         self.activations = o
         o.retain_grad()
+
     def compute(self, x, target_class):
         self.model.zero_grad(set_to_none=True)
         logits = self.model(x)
@@ -55,6 +60,7 @@ class GradCAM:
         if cam.max() > 0:
             cam = cam / cam.max()
         return cam
+
     def remove(self):
         self._hook.remove()
 
@@ -92,23 +98,30 @@ def build_montage(panels, title, out_path):
     W = cols * per_triplet_w + (cols - 1) * 8
     H = rows * per_row_h + 40
     canvas = np.full((H, W, 3), 255, dtype=np.uint8)
-    cv2.putText(canvas, title, (4, 24),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1, cv2.LINE_AA)
+    cv2.putText(canvas, title, (4, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1, cv2.LINE_AA)
     for idx, (gray, cam, label, cm_val) in enumerate(panels):
         r = idx // cols
         c = idx % cols
         x0 = c * (per_triplet_w + 8)
         y0 = 40 + r * per_row_h
         gray_rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
-        cam_rgb = cv2.cvtColor(cv2.applyColorMap((cam * 255).astype(np.uint8), cv2.COLORMAP_JET),
-                               cv2.COLOR_BGR2RGB)
+        cam_rgb = cv2.cvtColor(
+            cv2.applyColorMap((cam * 255).astype(np.uint8), cv2.COLORMAP_JET), cv2.COLOR_BGR2RGB
+        )
         overlay = (0.4 * cam_rgb + 0.6 * gray_rgb).astype(np.uint8)
-        canvas[y0:y0 + tile, x0:x0 + tile] = gray_rgb
-        canvas[y0:y0 + tile, x0 + tile + gap:x0 + 2*tile + gap] = cam_rgb
-        canvas[y0:y0 + tile, x0 + 2*tile + 2*gap:x0 + 3*tile + 2*gap] = overlay
-        cv2.putText(canvas, f"{label} cm={cm_val:.2f}",
-                    (x0 + 2, y0 + tile + 16),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 0), 1, cv2.LINE_AA)
+        canvas[y0 : y0 + tile, x0 : x0 + tile] = gray_rgb
+        canvas[y0 : y0 + tile, x0 + tile + gap : x0 + 2 * tile + gap] = cam_rgb
+        canvas[y0 : y0 + tile, x0 + 2 * tile + 2 * gap : x0 + 3 * tile + 2 * gap] = overlay
+        cv2.putText(
+            canvas,
+            f"{label} cm={cm_val:.2f}",
+            (x0 + 2, y0 + tile + 16),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.4,
+            (0, 0, 0),
+            1,
+            cv2.LINE_AA,
+        )
     cv2.imwrite(str(out_path), cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR))
     print(f"Saved {out_path}")
 
@@ -167,20 +180,36 @@ def main():
 
     print("\n[4/4] Building montages (12 from each group)...")
     rng = np.random.default_rng(0)
-    edge_sample = [edge_group[i] for i in
-                   rng.choice(len(edge_group), min(12, len(edge_group)), replace=False)] if edge_group else []
-    center_sample = [center_group[i] for i in
-                     rng.choice(len(center_group), min(12, len(center_group)), replace=False)] if center_group else []
+    edge_sample = (
+        [
+            edge_group[i]
+            for i in rng.choice(len(edge_group), min(12, len(edge_group)), replace=False)
+        ]
+        if edge_group
+        else []
+    )
+    center_sample = (
+        [
+            center_group[i]
+            for i in rng.choice(len(center_group), min(12, len(center_group)), replace=False)
+        ]
+        if center_group
+        else []
+    )
 
     def to_panels(samples, tag):
         return [(g, c, f"{tag}", cm) for g, c, _, cm in samples]
 
-    build_montage(to_panels(edge_sample, "EDGE"),
-                  f"EDGE-FOCUS errors (center_mass < {THRESHOLD}, n={len(edge_group)}/{len(d4_to_d1)})",
-                  OUT_DIR / "gradcam_d4_to_d1_edge.png")
-    build_montage(to_panels(center_sample, "CENTER"),
-                  f"CENTER-FOCUS errors (center_mass >= {THRESHOLD}, n={len(center_group)}/{len(d4_to_d1)})",
-                  OUT_DIR / "gradcam_d4_to_d1_center.png")
+    build_montage(
+        to_panels(edge_sample, "EDGE"),
+        f"EDGE-FOCUS errors (center_mass < {THRESHOLD}, n={len(edge_group)}/{len(d4_to_d1)})",
+        OUT_DIR / "gradcam_d4_to_d1_edge.png",
+    )
+    build_montage(
+        to_panels(center_sample, "CENTER"),
+        f"CENTER-FOCUS errors (center_mass >= {THRESHOLD}, n={len(center_group)}/{len(d4_to_d1)})",
+        OUT_DIR / "gradcam_d4_to_d1_center.png",
+    )
 
     cam_engine.remove()
     print("\nDone.")

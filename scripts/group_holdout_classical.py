@@ -5,6 +5,7 @@ If classical also drops by ~12 pp, then the leakage affects both methods
 equally and DL advantage is real. If classical drops more, DL advantage is
 larger than the per-image comparison suggests.
 """
+
 import json
 from collections import Counter
 from pathlib import Path
@@ -33,8 +34,9 @@ def feats(path):
     img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
     img = cv2.resize(img, (IMG_SIZE, IMG_SIZE))
     img = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(img)
-    return hog(img, orientations=9, pixels_per_cell=(16, 16),
-               cells_per_block=(2, 2), visualize=False)
+    return hog(
+        img, orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2), visualize=False
+    )
 
 
 def get_features(items, tag):

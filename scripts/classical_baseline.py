@@ -1,4 +1,5 @@
 """Classical baseline: CLAHE + HOG + LinearSVC for RIAWELC classification."""
+
 import json
 import time
 from pathlib import Path
@@ -27,8 +28,9 @@ def extract_features(path):
     img = cv2.resize(img, (IMG_SIZE, IMG_SIZE))
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     img = clahe.apply(img)
-    return hog(img, orientations=9, pixels_per_cell=(16, 16),
-               cells_per_block=(2, 2), visualize=False)
+    return hog(
+        img, orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2), visualize=False
+    )
 
 
 def extract_all(items, tag):
@@ -87,8 +89,9 @@ def main():
         f.write(f"\nClasses order: {CLASSES}\n")
         f.write(f"Accuracy = {correct.mean():.4f} [95% CI: {ci_lo:.4f}, {ci_hi:.4f}]\n")
 
-    joblib.dump({"scaler": scaler, "clf": clf, "classes": CLASSES},
-                "models/classical_hog_svm.joblib")
+    joblib.dump(
+        {"scaler": scaler, "clf": clf, "classes": CLASSES}, "models/classical_hog_svm.joblib"
+    )
     print("\nSaved: reports/classical_baseline_val.txt, models/classical_hog_svm.joblib")
 
 

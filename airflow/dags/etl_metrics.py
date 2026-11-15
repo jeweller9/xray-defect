@@ -1,4 +1,5 @@
 """Hourly ETL: aggregate prediction metrics into metrics_mart for Grafana."""
+
 import os
 from datetime import datetime, timedelta
 
@@ -10,13 +11,14 @@ from airflow.operators.python import PythonOperator
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://xray:xray@postgres:5432/xray_db")
 
 default_args = {
-    'owner': 'mlops',
-    'depends_on_past': False,
-    'email_on_failure': False,
-    'email_on_retry': False,
-    'retries': 1,
-    'retry_delay': timedelta(minutes=1),
+    "owner": "mlops",
+    "depends_on_past": False,
+    "email_on_failure": False,
+    "email_on_retry": False,
+    "retries": 1,
+    "retry_delay": timedelta(minutes=1),
 }
+
 
 def run_etl():
     """Aggregates predictions into metrics_mart."""
@@ -77,17 +79,17 @@ def run_etl():
     conn.close()
     print("ETL completed successfully.")
 
+
 with DAG(
-    'xray_metrics_etl',
+    "xray_metrics_etl",
     default_args=default_args,
-    description='ETL pipeline for X-Ray prediction metrics',
-    schedule_interval='@hourly', # Runs every hour
+    description="ETL pipeline for X-Ray prediction metrics",
+    schedule_interval="@hourly",  # Runs every hour
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    tags=['xray', 'etl'],
+    tags=["xray", "etl"],
 ) as dag:
-
     etl_task = PythonOperator(
-        task_id='aggregate_metrics',
+        task_id="aggregate_metrics",
         python_callable=run_etl,
     )

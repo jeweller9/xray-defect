@@ -1,4 +1,5 @@
 """Sanity check: binary (defect vs no-defect) with same HOG+LinearSVC pipeline."""
+
 import json
 import time
 from pathlib import Path
@@ -23,8 +24,9 @@ def feats(path):
     img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
     img = cv2.resize(img, (IMG_SIZE, IMG_SIZE))
     img = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(img)
-    return hog(img, orientations=9, pixels_per_cell=(16, 16),
-               cells_per_block=(2, 2), visualize=False)
+    return hog(
+        img, orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2), visualize=False
+    )
 
 
 def extract(items, tag):
