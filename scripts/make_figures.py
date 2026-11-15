@@ -22,11 +22,11 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-from matplotlib.patches import Patch
 
 OUT = Path("reports/figures")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -99,14 +99,14 @@ def fig1_accuracy_progression():
                   linewidth=0.8, zorder=3)
 
     # Error bars only for models with CI
-    for i, (lo, hi, has_ci) in enumerate(zip(lows, highs, [m[2] for m in MODELS])):
+    for i, (lo, hi, has_ci) in enumerate(zip(lows, highs, [m[2] for m in MODELS], strict=False)):
         if has_ci:
             ax.errorbar(i, accs[i], yerr=[[accs[i] - lo], [hi - accs[i]]],
                         fmt="none", ecolor="black", capsize=5, capthick=1.5,
                         zorder=4)
 
     # Value labels
-    for i, (acc, has_ci) in enumerate(zip(accs, [m[2] for m in MODELS])):
+    for i, (acc, has_ci) in enumerate(zip(accs, [m[2] for m in MODELS], strict=False)):
         lbl = f"{acc:.3f}" + ("\n±CI" if has_ci else "")
         ax.text(i, acc + 0.02, lbl, ha="center", va="bottom",
                 fontsize=9, fontweight="bold")
@@ -199,7 +199,7 @@ def fig2_training_curves():
 def fig3_confusion_matrices():
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
-    for ax, cm, title, acc in [
+    for ax, cm, title, _ in [
         (axes[0], CM_A_PRIME, f"A' - accuracy {0.8861:.3f}", 0.8861),
         (axes[1], CM_B_PRIME, f"B' - accuracy {0.9225:.3f}", 0.9225),
     ]:
@@ -241,12 +241,12 @@ def fig4_per_class_f1():
     model_names = ["Frozen LP", "A'", "B'"]
     colors = ["#6baed6", "#3182bd", "#08519c"]
 
-    for i, (mname, color) in enumerate(zip(model_names, colors)):
+    for i, (mname, color) in enumerate(zip(model_names, colors, strict=False)):
         f1s = PER_CLASS_F1[mname]
         offset = (i - 1) * width
         bars = ax.bar(x + offset, f1s, width, label=mname, color=color,
                       edgecolor="black", linewidth=0.5)
-        for b, v in zip(bars, f1s):
+        for b, v in zip(bars, f1s, strict=False):
             ax.text(b.get_x() + b.get_width() / 2, v + 0.005, f"{v:.3f}",
                     ha="center", va="bottom", fontsize=7.5, rotation=90)
 
@@ -368,7 +368,7 @@ def fig6_error_anatomy():
     y_pos = np.arange(len(names))
     bars = ax.barh(y_pos, vals, color=colors_map, edgecolor="black",
                    linewidth=0.5)
-    for b, v in zip(bars, vals):
+    for b, v in zip(bars, vals, strict=False):
         ax.text(v + 2, b.get_y() + b.get_height() / 2, str(v),
                 va="center", fontsize=9, fontweight="bold")
 
@@ -376,8 +376,8 @@ def fig6_error_anatomy():
     ax.set_yticklabels(names, fontsize=9)
     ax.invert_yaxis()
     ax.set_xlabel("Number of errors")
-    ax.set_title(f"All 432 misclassifications in B'\n(holdout n=5577, "
-                 f"error rate = 7.75%)", fontweight="bold")
+    ax.set_title("All 432 misclassifications in B'\n(holdout n=5577, "
+                 "error rate = 7.75%)", fontweight="bold")
     ax.set_xlim(0, max(vals) * 1.15)
 
     fig.suptitle("Where do B' errors come from? "
@@ -408,10 +408,10 @@ def fig7_task_difficulty():
     bars2 = ax.bar([x[0] + width/2], [dl[0]], width, label="EfficientNet-B0 B'",
                    color="#08519c", edgecolor="black")
 
-    for b, v in zip(bars1, classical):
+    for b, v in zip(bars1, classical, strict=False):
         ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}",
                 ha="center", fontsize=10, fontweight="bold")
-    for b, v in zip(bars2, [dl[0]]):
+    for b, v in zip(bars2, [dl[0]], strict=False):
         ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}",
                 ha="center", fontsize=10, fontweight="bold")
 

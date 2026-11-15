@@ -1,9 +1,9 @@
 """Shared data loading for RIAWELC classification."""
 import json
-from pathlib import Path
-from PIL import Image
+
 import numpy as np
 import torch
+from PIL import Image
 from torch.utils.data import Dataset
 
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]

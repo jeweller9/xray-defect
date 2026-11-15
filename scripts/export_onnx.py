@@ -1,6 +1,8 @@
 """Export EfficientNet-B0 to ONNX using legacy TorchScript exporter (dynamo=False)."""
 import os
+
 import torch
+
 from src.models import build_efficientnet_b0
 
 CKPT = "models/efficientnet_b0_B_prime.pt"

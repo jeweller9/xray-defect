@@ -21,7 +21,9 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.metrics import (
-    accuracy_score, classification_report, confusion_matrix,
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
     precision_recall_fscore_support,
 )
 

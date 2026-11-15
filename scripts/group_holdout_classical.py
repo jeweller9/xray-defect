@@ -6,17 +6,15 @@ equally and DL advantage is real. If classical drops more, DL advantage is
 larger than the per-image comparison suggests.
 """
 import json
-import re
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
-import numpy as np
 import cv2
-import joblib
+import numpy as np
 from skimage.feature import hog
-from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import classification_report, accuracy_score, confusion_matrix
+from sklearn.svm import LinearSVC
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
@@ -86,12 +84,12 @@ print(cm)
 
 print("\n=== HEAD-TO-HEAD on same source-holdout ===")
 print(f"  Classical (HOG+SVM):        {acc:.4f}")
-print(f"  EfficientNet-B0 (frozen):   0.8646")
+print("  EfficientNet-B0 (frozen):   0.8646")
 print(f"  DL advantage on holdout:    {0.8646 - acc:+.4f}")
-print(f"\n  For reference on per-image val:")
-print(f"  Classical:  0.5422")
-print(f"  EfficientNet: 0.9856")
-print(f"  DL advantage on per-image:  +0.4434")
+print("\n  For reference on per-image val:")
+print("  Classical:  0.5422")
+print("  EfficientNet: 0.9856")
+print("  DL advantage on per-image:  +0.4434")
 
 Path("reports").mkdir(exist_ok=True)
 with open("reports/source_holdout_classical.txt", "w") as f:
@@ -101,6 +99,6 @@ with open("reports/source_holdout_classical.txt", "w") as f:
     f.write(classification_report(y_ho, y_pred, target_names=CLASSES, digits=4))
     f.write(f"\nConfusion matrix (rows=true, cols=pred):\n{cm}\n")
     f.write(f"Source-holdout accuracy = {acc:.4f}\n")
-    f.write(f"EfficientNet-B0 source-holdout = 0.8646\n")
+    f.write("EfficientNet-B0 source-holdout = 0.8646\n")
     f.write(f"DL advantage = {0.8646 - acc:+.4f}\n")
 print("\nSaved: reports/source_holdout_classical.txt")

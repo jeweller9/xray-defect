@@ -29,18 +29,18 @@ import numpy as np
 import torch
 import torch.nn as nn
 from PIL import Image
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
 from sklearn.metrics import accuracy_score
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
 
 from src.eval import (
     CLASSES,
     CLS_TO_IDX,
     HOLDOUT_SOURCES,
-    load_items,
-    source_holdout_indices,
     evaluate,
+    load_items,
     save_report,
+    source_holdout_indices,
 )
 from src.models import (
     build_efficientnet_b0,
@@ -282,7 +282,7 @@ def main():
                 print(f"  early stopping at epoch {epoch}")
                 break
 
-    print(f"\n[5/6] Saving history and hyperparameters...")
+    print("\n[5/6] Saving history and hyperparameters...")
     with open("reports/finetune_history.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=history[0].keys())
         writer.writeheader()
@@ -321,7 +321,7 @@ def main():
     save_report(result, "reports/finetune_holdout_report.txt")
 
     print("\n=== M2.2 summary ===")
-    print(f"Frozen LP baseline (source-holdout): 0.8646")
+    print("Frozen LP baseline (source-holdout): 0.8646")
     print(f"Fine-tuned (source-holdout):         {result['accuracy']:.4f}")
     delta = result["accuracy"] - 0.8646
     print(f"Delta:                               {delta:+.4f}")
