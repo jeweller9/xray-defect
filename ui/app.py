@@ -11,6 +11,7 @@ import psycopg2
 import os
 
 API_URL = os.getenv("API_URL", "http://api:8000")
+API_KEY = os.getenv("API_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://xray:xray@postgres:5432/xray_db")
 
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
@@ -62,7 +63,8 @@ def fetch_predictions(limit=100):
 def submit_and_poll(image_bytes, filename, timeout=30):
     """Submit image to API, poll until completion."""
     files = {"file": (filename, image_bytes, "image/png")}
-    r = requests.post(f"{API_URL}/predict", files=files, timeout=10)
+    headers = {"X-API-Key": API_KEY} if API_KEY else {}
+    r = requests.post(f"{API_URL}/predict", files=files, headers=headers, timeout=10)
     r.raise_for_status()
     task_id = r.json()["task_id"]
 
