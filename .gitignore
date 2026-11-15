@@ -34,3 +34,5 @@ models/*.joblib
 
 # Mac system files
 .DS_Store
+.vscode/
+airflow/logs/
