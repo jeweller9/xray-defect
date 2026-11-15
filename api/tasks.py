@@ -1,8 +1,7 @@
-"""Celery tasks for asynchronous inference."""
-import base64
-import io
+"""Celery tasks for asynchronous inference (reads image from disk)."""
 import time
 from datetime import datetime
+from pathlib import Path
 from PIL import Image
 from prometheus_client import Histogram, Counter
 
@@ -16,6 +15,7 @@ INFERENCE_ERRORS = Counter('worker_inference_errors_total', 'Total inference err
 
 _predictor: DefectPredictor | None = None
 
+
 def get_predictor() -> DefectPredictor:
     global _predictor
     if _predictor is None:
@@ -23,6 +23,7 @@ def get_predictor() -> DefectPredictor:
         _predictor = DefectPredictor("models/efficientnet_b0_B_prime.onnx")
         print("[worker] Model loaded.")
     return _predictor
+
 
 def _update_status(task_id: str, status: str, **fields):
     session = get_session()
@@ -39,12 +40,19 @@ def _update_status(task_id: str, status: str, **fields):
     finally:
         session.close()
 
+
 @celery_app.task(bind=True, name="predict_image")
-def predict_image_task(self, task_id: str, image_b64: str, filename: str):
+def predict_image_task(self, task_id: str, image_path: str, filename: str):
+    """Run inference on an image file. Cleans up the file after processing."""
     _update_status(task_id, "processing")
     try:
-        image_bytes = base64.b64decode(image_b64)
-        image = Image.open(io.BytesIO(image_bytes))
+        # Load image from shared volume
+        try:
+            image = Image.open(image_path)
+        except Exception as e:
+            _update_status(task_id, "failed", error=f"Cannot open image: {e}")
+            raise
+
         predictor = get_predictor()
 
         start = time.time()
@@ -71,3 +79,9 @@ def predict_image_task(self, task_id: str, image_b64: str, filename: str):
         _update_status(task_id, "failed", error=str(e))
         print(f"[worker] task {task_id} failed: {e}")
         raise
+    finally:
+        # Always clean up the uploaded file
+        try:
+            Path(image_path).unlink(missing_ok=True)
+        except Exception as cleanup_err:
+            print(f"[worker] cleanup failed for {image_path}: {cleanup_err}")
