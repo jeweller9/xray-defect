@@ -58,7 +58,7 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
             image = Image.open(image_path)
         except Exception as e:
             _update_status(task_id, "failed", error=f"Cannot open image: {e}")
-            raise _AlreadyFailed(f"Cannot open image: {e}")
+            raise _AlreadyFailed(f"Cannot open image: {e}") from e
 
         predictor = get_predictor()
 
@@ -85,7 +85,7 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
         return {"task_id": task_id, "status": "completed"}
     except _AlreadyFailed:
         # S8: status already set with the informative error message
-        raise
+        raise  # noqa: B904
     except Exception as e:
         _update_status(task_id, "failed", error=str(e))
         print(f"[worker] task {task_id} failed: {e}")

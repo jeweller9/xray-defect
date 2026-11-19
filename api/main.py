@@ -3,17 +3,19 @@
 import io
 import os
 import uuid
-from uuid import UUID
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from PIL import Image
-Image.MAX_IMAGE_PIXELS = 100_000_000  # ~100MP, защита от decompression bomb
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from api.db import Prediction, get_session, init_db
 from api.tasks import predict_image_task
+
+# S2: защита от decompression bomb
+Image.MAX_IMAGE_PIXELS = 100_000_000
 
 # Shared volume with the worker (mounted via docker-compose)
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/app/uploads"))

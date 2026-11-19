@@ -1,10 +1,10 @@
 """M2 - Model strength visualizations based on REAL grouped-split results."""
 import csv
-import json
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -36,7 +36,7 @@ def fig1_accuracy_progression():
     accs = np.array([m[1] for m in MODELS])
     
     colors = ["#d9d9d9", "#bdbdbd", "#fdae6b", "#3182bd"]
-    bars = ax.bar(range(len(names)), accs, color=colors, edgecolor="black", linewidth=0.8, zorder=3)
+    ax.bar(range(len(names)), accs, color=colors, edgecolor="black", linewidth=0.8, zorder=3)
 
     for i, (acc, ci) in enumerate([(m[1], m[2]) for m in MODELS]):
         if ci:
@@ -61,7 +61,7 @@ def fig6_error_anatomy():
         print("WARNING: misclassified_B_prime.csv not found, skipping fig6")
         return
         
-    with open(csv_path, "r") as f:
+    with open(csv_path) as f:
         reader = csv.DictReader(f)
         errors = list(reader)
         
@@ -76,7 +76,7 @@ def fig6_error_anatomy():
     colors = plt.cm.tab10(np.linspace(0, 1, len(labels)))
     bars = ax.barh(labels[::-1], values[::-1], color=colors[::-1], edgecolor="black")
     
-    for b, v in zip(bars, values[::-1]):
+    for b, v in zip(bars, values[::-1], strict=False):
         ax.text(v + 2, b.get_y() + b.get_height() / 2, str(v), va="center", fontsize=10, fontweight="bold")
         
     ax.set_xlabel("Number of errors")
@@ -99,9 +99,9 @@ def fig7_task_difficulty():
     bars1 = ax.bar(x - width/2, classical, width, label="Classical HOG+SVM", color="#bdbdbd", edgecolor="black")
     bars2 = ax.bar([x[0] + width/2], [dl[0]], width, label="EfficientNet-B0 (Grouped)", color="#08519c", edgecolor="black")
     
-    for b, v in zip(bars1, classical):
+    for b, v in zip(bars1, classical, strict=False):
         ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}", ha="center", fontsize=10, fontweight="bold")
-    for b, v in zip(bars2, [dl[0]]):
+    for b, v in zip(bars2, [dl[0]], strict=False):
         ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.3f}", ha="center", fontsize=10, fontweight="bold")
 
     ax.set_xticks(x)
