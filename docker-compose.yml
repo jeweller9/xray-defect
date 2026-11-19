@@ -35,7 +35,7 @@ services:
       dockerfile: Dockerfile.api
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./models:/app/models
       - ./data/uploads:/app/uploads
@@ -50,6 +50,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   worker:
@@ -61,7 +67,7 @@ services:
       - ./models:/app/models
       - ./data/uploads:/app/uploads
     ports:
-      - "9091:9091"
+      - "127.0.0.1:9091:9091"
     environment:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"
@@ -73,6 +79,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9091/metrics')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   ui:
@@ -80,14 +92,22 @@ services:
       context: .
       dockerfile: Dockerfile.ui
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     environment:
       API_URL: "http://api:8000"
       API_KEY: "${API_KEY}"
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"
     depends_on:
-      - api
-      - postgres
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   # ===== AIRFLOW =====
@@ -115,7 +135,7 @@ services:
       dockerfile: Dockerfile.airflow
     command: webserver
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow_db
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
@@ -157,7 +177,7 @@ services:
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     restart: unless-stopped
 
   grafana:
@@ -166,7 +186,7 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
       - grafana_data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false
