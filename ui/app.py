@@ -74,7 +74,12 @@ def submit_and_poll(image_bytes, filename, timeout=30):
     files = {"file": (filename, image_bytes, "image/png")}
     headers = {"X-API-Key": API_KEY} if API_KEY else {}
     r = requests.post(f"{API_URL}/predict", files=files, headers=headers, timeout=10)
-    r.raise_for_status()
+    if r.status_code != 202:
+        try:
+            detail = r.json().get("detail", r.text)
+        except Exception:
+            detail = r.text
+        raise RuntimeError(f"API rejected request ({r.status_code}): {detail}")
     task_id = r.json()["task_id"]
 
     start = time.time()

@@ -18,6 +18,11 @@ INFERENCE_ERRORS = Counter("worker_inference_errors_total", "Total inference err
 _predictor: DefectPredictor | None = None
 
 
+class _AlreadyFailed(Exception):
+    """Marker to avoid double status update in outer except."""
+    pass
+
+
 def get_predictor() -> DefectPredictor:
     global _predictor
     if _predictor is None:
@@ -53,7 +58,7 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
             image = Image.open(image_path)
         except Exception as e:
             _update_status(task_id, "failed", error=f"Cannot open image: {e}")
-            raise
+            raise _AlreadyFailed(f"Cannot open image: {e}")
 
         predictor = get_predictor()
 
@@ -78,6 +83,9 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
         )
         print(f"[worker] task {task_id} done: {result['class_name']} ({latency_ms:.0f}ms)")
         return {"task_id": task_id, "status": "completed"}
+    except _AlreadyFailed:
+        # S8: status already set with the informative error message
+        raise
     except Exception as e:
         _update_status(task_id, "failed", error=str(e))
         print(f"[worker] task {task_id} failed: {e}")

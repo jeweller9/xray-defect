@@ -3,11 +3,13 @@
 import io
 import os
 import uuid
+from uuid import UUID
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from PIL import Image
+Image.MAX_IMAGE_PIXELS = 100_000_000  # ~100MP, защита от decompression bomb
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from api.db import Prediction, get_session, init_db
@@ -67,12 +69,20 @@ async def submit_prediction(file: UploadFile = File(...)) -> dict:
     """Submit image for async inference. Saves file to disk, enqueues path only."""
     # Validate image
     try:
-        image_data = await file.read()
-        if len(image_data) > MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=413,
-                detail=f"File too large (max {MAX_FILE_SIZE // 1024 // 1024} MB)",
-            )
+        chunks = []
+        total = 0
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_FILE_SIZE:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File too large (max {MAX_FILE_SIZE // 1024 // 1024} MB)",
+                )
+            chunks.append(chunk)
+        image_data = b"".join(chunks)
         Image.open(io.BytesIO(image_data)).verify()
     except HTTPException:
         raise
@@ -113,7 +123,7 @@ async def submit_prediction(file: UploadFile = File(...)) -> dict:
 
 
 @app.get("/predict/{task_id}")
-async def get_prediction(task_id: str) -> dict:
+async def get_prediction(task_id: UUID) -> dict:
     """Poll prediction status/result."""
     session = get_session()
     try:
