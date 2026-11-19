@@ -213,3 +213,20 @@ new image distribution. We keep it deliberately and describe it as such.
 | **EfficientNet-B0 B' (AdaBN)**| -         | **0.9225**     |
 
 **Total gain from classical to B': +50.4 pp on the honest protocol.**
+
+
+## FINAL HONEST EVALUATION (Grouped Splits)
+To fix data leakage (D1-D6) and inflated validation metrics, we re-evaluated the model using strictly Grouped Splits.
+The dataset was split by radiogram ID (e.g., RRT-20R_Img1) so that no physical defect appears in both train and test.
+
+### Test Set Results (Never seen during training or model selection)
+- **Accuracy:** 85.34% [95% CI: 71.21%, 92.22%]
+- **Macro F1:** 75.97%
+- **D1 Recall:** 92.93%
+- **D2 Recall:** 75.59%
+- **D4 Recall:** 38.43% (Severe confusion with D1 due to source confounding).
+
+### Methodology changes:
+- Replaced random per-image split with `scripts/create_grouped_splits.py`.
+- Replaced unadjusted bootstrap with Grouped Bootstrap (`src/eval.py`).
+- Selected the best model based on Macro-F1 on the `dev` split (not the test set).

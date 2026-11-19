@@ -1,0 +1,24 @@
+# EfficientNet-B0 (Grouped Splits) - FINAL TEST
+
+Samples: 2278
+Accuracy: 0.8534 [95% CI: 0.7121, 0.9222]
+Macro F1: 0.7597
+
+              precision    recall  f1-score   support
+
+   NoDifetto     0.7835    1.0000    0.8786       152
+    Difetto1     0.8927    0.9293    0.9107      1585
+    Difetto2     0.7410    0.7559    0.7483       299
+    Difetto4     0.7209    0.3843    0.5013       242
+
+    accuracy                         0.8534      2278
+   macro avg     0.7845    0.7674    0.7597      2278
+weighted avg     0.8473    0.8534    0.8437      2278
+
+Confusion matrix (rows=true, cols=pred):
+  [152, 0, 0, 0]
+  [34, 1473, 63, 15]
+  [7, 45, 226, 21]
+  [1, 132, 16, 93]
+
+Classes order: ['NoDifetto', 'Difetto1', 'Difetto2', 'Difetto4']
