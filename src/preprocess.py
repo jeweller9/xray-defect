@@ -1,16 +1,20 @@
-"""Unified preprocessing pipeline for training, evaluation, and inference."""
+"""Unified preprocessing for training, evaluation, and ONNX inference.
+
+Important: torchvision is imported lazily inside the training functions so that
+`preprocess_pil_for_onnx` can be used in the production container without
+torch/torchvision installed.
+"""
 import numpy as np
 from PIL import Image
-from torchvision import transforms
 
-# Single source of truth for ImageNet normalization constants
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 INPUT_SIZE = 224
 
 
 def get_train_transforms(aug_level: str = "mild"):
-    """Training transforms with augmentations."""
+    """Training transforms with augmentations (requires torchvision)."""
+    from torchvision import transforms
     ops = [transforms.Resize((INPUT_SIZE, INPUT_SIZE))]
     if aug_level in ("mild", "heavy"):
         ops += [
@@ -29,7 +33,8 @@ def get_train_transforms(aug_level: str = "mild"):
 
 
 def get_eval_transforms():
-    """Evaluation and inference transforms (no augmentation)."""
+    """Evaluation/inference transforms (requires torchvision)."""
+    from torchvision import transforms
     return transforms.Compose([
         transforms.Resize((INPUT_SIZE, INPUT_SIZE)),
         transforms.ToTensor(),
@@ -38,7 +43,11 @@ def get_eval_transforms():
 
 
 def preprocess_pil_for_onnx(image: Image.Image) -> np.ndarray:
-    """Preprocess a PIL image for ONNX Runtime (NCHW float32 format)."""
+    """Preprocess a PIL image for ONNX Runtime (NCHW float32 format).
+
+    Uses BILINEAR to match torchvision.transforms.Resize behavior.
+    Only depends on numpy and Pillow — safe for production container.
+    """
     img = image.convert("RGB").resize((INPUT_SIZE, INPUT_SIZE), Image.BILINEAR)
     arr = np.asarray(img, dtype=np.float32) / 255.0
     arr = (arr - np.array(IMAGENET_MEAN, dtype=np.float32)) / np.array(IMAGENET_STD, dtype=np.float32)

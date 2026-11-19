@@ -22,7 +22,7 @@ def get_predictor() -> DefectPredictor:
     global _predictor
     if _predictor is None:
         print("[worker] Loading model...")
-        _predictor = DefectPredictor("models/efficientnet_b0_B_prime.onnx")
+        _predictor = DefectPredictor("models/efficientnet_b0_grouped.onnx")
         print("[worker] Model loaded.")
     return _predictor
 

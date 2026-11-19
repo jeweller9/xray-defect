@@ -80,7 +80,7 @@ with DAG(
     'xray_metrics_etl',
     default_args=default_args,
     description='ETL pipeline for X-Ray prediction metrics',
-    schedule_interval='@hourly',
+    schedule='@hourly',
     start_date=datetime(2024, 1, 1),
     catchup=False,
     tags=['xray', 'etl'],
