@@ -11,11 +11,11 @@ datasources:
   - name: PostgreSQL
     type: postgres
     url: postgres:5432
-    user: xray
+    user: ${POSTGRES_USER}
     secureJsonData:
-      password: xray
+      password: ${POSTGRES_PASSWORD}
     jsonData:
-      database: xray_db
+      database: ${POSTGRES_DB}
       sslmode: disable
       maxOpenConns: 10
       maxIdleConns: 10
