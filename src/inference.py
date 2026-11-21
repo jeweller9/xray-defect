@@ -7,6 +7,13 @@ from src.labels import CLASSES
 from src.preprocess import preprocess_pil_for_onnx
 
 
+import os
+
+# P15: temperature scaling for calibrated confidence
+# T=1.0 = raw softmax (default), T>1.0 = softer, T<1.0 = sharper
+TEMPERATURE = float(os.getenv("MODEL_TEMPERATURE", "1.0"))
+
+
 class DefectPredictor:
     def __init__(self, model_path: str):
         opts = ort.SessionOptions()
@@ -26,6 +33,9 @@ class DefectPredictor:
     def predict(self, image: Image.Image) -> dict:
         x = preprocess_pil_for_onnx(image)
         logits = self.session.run(None, {self.input_name: x})[0][0]
+        
+        # P15: apply temperature scaling
+        logits = logits / TEMPERATURE
 
         exp = np.exp(logits - logits.max())
         probs = exp / exp.sum()

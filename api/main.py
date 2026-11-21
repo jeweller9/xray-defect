@@ -167,6 +167,7 @@ async def get_prediction(task_id: UUID) -> dict:
                     "confidence": pred.confidence,
                     "probabilities": pred.probabilities,
                     "latency_ms": pred.latency_ms,
+                "model_version": pred.model_version,
                 }
             )
         elif pred.status == "failed":
@@ -174,3 +175,79 @@ async def get_prediction(task_id: UUID) -> dict:
         return response
     finally:
         session.close()
+
+@app.get("/predictions")
+async def list_predictions(
+    limit: int = 100,
+    offset: int = 0,
+    _=Depends(verify_api_key),
+) -> dict:
+    """A1: paginated list of recent predictions (for UI)."""
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=400, detail="limit must be in [1, 500]")
+    if offset < 0:
+        raise HTTPException(status_code=400, detail="offset must be >= 0")
+
+    session = get_session()
+    try:
+        total = session.query(Prediction).count()
+        rows = (
+            session.query(Prediction)
+            .order_by(Prediction.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        items = [
+            {
+                "task_id": str(r.task_id),
+                "status": r.status,
+                "filename": r.filename,
+                "class_name": r.class_name,
+                "confidence": r.confidence,
+                "latency_ms": r.latency_ms,
+                "model_version": r.model_version,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "completed_at": r.completed_at.isoformat() if r.completed_at else None,
+            }
+            for r in rows
+        ]
+        return {"total": total, "limit": limit, "offset": offset, "items": items}
+    finally:
+        session.close()
+
+
+@app.get("/stats")
+async def get_stats(_=Depends(verify_api_key)) -> dict:
+    """A1: aggregate stats for analytics dashboard."""
+    from sqlalchemy import func
+    session = get_session()
+    try:
+        total = session.query(Prediction).count()
+        completed = session.query(Prediction).filter(Prediction.status == "completed").count()
+        failed = session.query(Prediction).filter(Prediction.status == "failed").count()
+
+        class_counts = (
+            session.query(Prediction.class_name, func.count(Prediction.task_id))
+            .filter(Prediction.status == "completed")
+            .group_by(Prediction.class_name)
+            .all()
+        )
+        class_distribution = {cls: cnt for cls, cnt in class_counts if cls}
+
+        avg_latency = (
+            session.query(func.avg(Prediction.latency_ms))
+            .filter(Prediction.status == "completed")
+            .scalar()
+        )
+
+        return {
+            "total": total,
+            "completed": completed,
+            "failed": failed,
+            "class_distribution": class_distribution,
+            "avg_latency_ms": float(avg_latency) if avg_latency else None,
+        }
+    finally:
+        session.close()
+

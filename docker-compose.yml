@@ -99,7 +99,6 @@ services:
     environment:
       API_URL: "http://api:8000"
       API_KEY: "${API_KEY}"
-      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/xray_db"
     depends_on:
       api:
         condition: service_healthy

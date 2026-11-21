@@ -1,5 +1,6 @@
 """Celery tasks for asynchronous inference (reads image from disk)."""
 
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -28,7 +29,7 @@ def get_predictor() -> DefectPredictor:
     global _predictor
     if _predictor is None:
         print("[worker] Loading model...")
-        _predictor = DefectPredictor("models/efficientnet_b0_grouped.onnx")
+        _predictor = DefectPredictor(os.getenv("MODEL_PATH", "models/efficientnet_b0_grouped.onnx"))
         print("[worker] Model loaded.")
     return _predictor
 
@@ -106,6 +107,7 @@ def predict_image_task(self, task_id: str, image_path: str, filename: str):
             confidence=result["confidence"],
             probabilities=result["probabilities"],
             latency_ms=round(latency_ms, 2),
+            model_version=os.getenv("MODEL_VERSION", "efficientnet_b0_grouped_v1"),
         )
         print(f"[worker] task {task_id} done: {result['class_name']} ({latency_ms:.0f}ms)")
         return {"task_id": task_id, "status": "completed"}
