@@ -12,7 +12,6 @@ from PIL import Image
 
 API_URL = os.getenv("API_URL", "http://api:8000")
 API_KEY = os.getenv("API_KEY", "")
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://xray:xray@postgres:5432/xray_db")
 
 CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
 CLASS_COLORS = {
@@ -35,39 +34,21 @@ def get_db_conn():
     return psycopg2.connect(DATABASE_URL)
 
 
+@st.cache_data(ttl=10)
 def fetch_predictions(limit=100):
-    """Fetch latest predictions from PostgreSQL."""
-    conn = psycopg2.connect(DATABASE_URL)
+    """A1: fetch latest predictions via API."""
+    headers = {"X-API-Key": API_KEY} if API_KEY else {}
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT task_id, status, filename, class_name, confidence,
-                       latency_ms, created_at, completed_at
-                FROM predictions
-                ORDER BY created_at DESC
-                LIMIT %s
-                """,
-                (limit,),
-            )
-            rows = cur.fetchall()
-        df = pd.DataFrame(
-            rows,
-            columns=[
-                "task_id",
-                "status",
-                "filename",
-                "class_name",
-                "confidence",
-                "latency_ms",
-                "created_at",
-                "completed_at",
-            ],
-        )
+        r = requests.get(f"{API_URL}/predictions", params={"limit": limit}, headers=headers, timeout=10)
+        r.raise_for_status()
+        data = r.json()
+        df = pd.DataFrame(data["items"])
+        if not df.empty and "created_at" in df.columns:
+            df["created_at"] = pd.to_datetime(df["created_at"])
         return df
-    finally:
-        conn.close()
-
+    except Exception as e:
+        st.error(f"Failed to fetch predictions: {e}")
+        return pd.DataFrame()
 
 def submit_and_poll(image_bytes, filename, timeout=30):
     """Submit image to API, poll until completion."""
@@ -173,6 +154,7 @@ with tab_predict:
                     st.plotly_chart(fig, use_container_width=True)
 
                     st.success(f"task_id: `{result['task_id']}`")
+                    st.cache_data.clear()  # Сбрасываем кэш истории, чтобы новый результат появился сразу
 
                 elif result["status"] == "failed":
                     st.error(f"Inference failed: {result.get('error', 'unknown')}")
@@ -189,7 +171,9 @@ with tab_history:
     # Refresh button
     col_refresh, col_limit = st.columns([1, 3])
     with col_refresh:
-        st.button("🔄 Refresh", use_container_width=True)
+        if st.button("🔄 Refresh", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
     with col_limit:
         limit = st.slider("Show last N predictions", 10, 500, 100, step=10)
 
