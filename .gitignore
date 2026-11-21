@@ -41,3 +41,11 @@ models/*.joblib
 airflow/logs/
 *.bak
 data/uploads/
+
+# Internal process notes and raw logs (not for public repo)
+reports/archive/
+reports/*_val.txt
+reports/finetune_history*.csv
+reports/gradcam_*.json
+reports/gradcam_*.log
+reports/misclassified_*.csv
