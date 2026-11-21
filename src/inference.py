@@ -3,7 +3,7 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
-from src.eval import CLASSES
+from src.labels import CLASSES
 from src.preprocess import preprocess_pil_for_onnx
 
 

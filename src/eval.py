@@ -13,8 +13,7 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
 )
 
-CLASSES = ["NoDifetto", "Difetto1", "Difetto2", "Difetto4"]
-CLS_TO_IDX = {c: i for i, c in enumerate(CLASSES)}
+from src.labels import CLASSES
 
 
 def group_id(path: str | Path) -> str:
