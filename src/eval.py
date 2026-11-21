@@ -29,6 +29,21 @@ def group_id(path: str | Path) -> str:
     return name.split("_")[0]
 
 
+def radiogram_id(path: str | Path) -> str:
+    """Extract radiogram ID including series (e.g., 'RRT-20R_Img1_A80_S9').
+    
+    Used for GROUPED BOOTSTRAP (D7): windows within the same radiogram overlap,
+    so they must be resampled together. Different series of the same Img are
+    treated as independent.
+    """
+    name = Path(path).stem
+    match = re.match(r"([A-Za-z0-9]+_[Ii]mg\d+_A\d+_S\d+)", name)
+    if match:
+        return match.group(1)
+    # Fallback to group_id if series not present
+    return group_id(path)
+
+
 def source_prefix(path: str | Path) -> str:
     """Extract source (e.g., 'RRT-20R')."""
     return Path(path).name.split("_")[0]

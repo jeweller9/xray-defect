@@ -61,8 +61,16 @@ def build_model():
     return model.to(DEVICE)
 
 
+def _cache_key(split: str) -> str:
+    """D9: cache key includes hash of splits JSON + checkpoint."""
+    import hashlib
+    with open(SPLIT_JSON, "rb") as f:
+        splits_hash = hashlib.md5(f.read()).hexdigest()[:8]
+    return f"{split}_b0_{splits_hash}"
+
+
 def extract_features(split, model, transform):
-    cache_path = FEAT_DIR / f"{split}_b0.npz"
+    cache_path = FEAT_DIR / f"{_cache_key(split)}.npz"
     if cache_path.exists():
         print(f"  loading cached features from {cache_path}", flush=True)
         d = np.load(cache_path)

@@ -49,11 +49,26 @@ def build_transforms(aug_level="mild"):
     ])
 
 def set_seed(seed: int):
+    """Set seed for all random number generators + determinism (T4)."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.backends.mps.is_available():
         torch.mps.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    # Note: use_deterministic_algorithms may fail on some ops; enable cautiously
+    try:
+        torch.use_deterministic_algorithms(True, warn_only=True)
+    except Exception:
+        pass
+
+
+def _worker_init_fn(worker_id: int):
+    """Init worker process with its own seed (T4)."""
+    seed = torch.initial_seed() % 2**32
+    np.random.seed(seed)
+    random.seed(seed)
 
 def train_one_epoch(model, loader, criterion, optimizer, device):
     set_train_mode(model) 
@@ -108,7 +123,16 @@ def main():
     print(f"Train: {len(train_items)}, Dev: {len(dev_items)}")
 
     train_tf, eval_tf = build_transforms(args.aug_level)
-    train_loader = DataLoader(RIAWELCDataset(train_items, train_tf), batch_size=args.batch_size, shuffle=True, drop_last=True)
+    train_generator = torch.Generator()
+    train_generator.manual_seed(args.seed)
+    train_loader = DataLoader(
+        RIAWELCDataset(train_items, train_tf),
+        batch_size=args.batch_size,
+        shuffle=True,
+        drop_last=True,
+        worker_init_fn=_worker_init_fn,
+        generator=train_generator,
+    )
     dev_loader = DataLoader(RIAWELCDataset(dev_items, eval_tf), batch_size=args.batch_size, shuffle=False)
 
     model = build_efficientnet_b0(num_classes=4, unfreeze_last_blocks=args.unfreeze_blocks).to(device)

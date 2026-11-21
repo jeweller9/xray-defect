@@ -6,7 +6,7 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
-from src.eval import CLS_TO_IDX, evaluate, group_id, save_report
+from src.eval import CLS_TO_IDX, evaluate, radiogram_id, save_report
 from src.models import build_efficientnet_b0, get_device
 
 
@@ -57,7 +57,7 @@ def main():
             
             # Собираем группы для бутстрэпа
             batch_items = test_items[i*32 : (i+1)*32]
-            all_groups.extend([group_id(it["path"]) for it in batch_items])
+            all_groups.extend([radiogram_id(it["path"]) for it in batch_items])
 
     # 4. Оценка с групповым бутстрэпом
     result = evaluate(
