@@ -4,6 +4,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from celery.signals import worker_ready
 from PIL import Image
 from prometheus_client import Counter, Histogram
 
@@ -32,6 +33,21 @@ def get_predictor() -> DefectPredictor:
     return _predictor
 
 
+@worker_ready.connect
+def _warmup_model(**kwargs):
+    """S10: load model eagerly at worker startup, not on first task.
+
+    If model file is missing, the worker fails fast instead of returning 500
+    on the first prediction request.
+    """
+    try:
+        get_predictor()
+        print("[worker] Model warmed up successfully")
+    except Exception as e:
+        print(f"[worker] FATAL: model failed to load at startup: {e}")
+        raise
+
+
 def _update_status(task_id: str, status: str, **fields):
     session = get_session()
     try:
@@ -51,6 +67,16 @@ def _update_status(task_id: str, status: str, **fields):
 @celery_app.task(bind=True, name="predict_image")
 def predict_image_task(self, task_id: str, image_path: str, filename: str):
     """Run inference on an image file. Cleans up the file after processing."""
+    # S9: idempotency — skip if already completed (re-delivery after acks_late)
+    session = get_session()
+    try:
+        existing = session.get(Prediction, task_id)
+        if existing is not None and existing.status == "completed":
+            print(f"[worker] task {task_id} already completed, skipping")
+            return {"task_id": task_id, "status": "completed", "skipped": True}
+    finally:
+        session.close()
+
     _update_status(task_id, "processing")
     try:
         # Load image from shared volume

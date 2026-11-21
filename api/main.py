@@ -107,15 +107,34 @@ async def submit_prediction(file: UploadFile = File(...)) -> dict:
         )
         session.add(pred)
         session.commit()
+    except Exception as e:
+        session.rollback()
+        session.close()
+        file_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"DB error: {e}") from e
     finally:
         session.close()
 
-    # Enqueue Celery task with path only (not base64)
-    predict_image_task.delay(
-        task_id=task_id,
-        image_path=str(file_path),
-        filename=file.filename or "unknown",
-    )
+    # S3: atomic enqueue — if Redis fails, mark record failed and clean file
+    try:
+        predict_image_task.delay(
+            task_id=task_id,
+            image_path=str(file_path),
+            filename=file.filename or "unknown",
+        )
+    except Exception as e:
+        # Rollback: mark failed + remove file
+        session = get_session()
+        try:
+            pred = session.get(Prediction, task_id)
+            if pred is not None:
+                pred.status = "failed"
+                pred.error = f"Enqueue failed: {e}"
+                session.commit()
+        finally:
+            session.close()
+        file_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail=f"Queue unavailable: {e}") from e
 
     return {
         "task_id": task_id,
