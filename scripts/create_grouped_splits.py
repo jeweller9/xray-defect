@@ -1,8 +1,8 @@
 """Create strictly grouped splits (Train / Dev / Test) by Radiogram ID."""
 import json
 import re
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 SPLIT_JSON = "data/splits/riawelc_splits.json"
 OUT_JSON = "data/splits/riawelc_grouped_splits.json"
@@ -20,7 +20,7 @@ def get_group_id(path_str: str) -> str:
     return name.split("_")[0] # крайний случай
 
 def main():
-    with open(SPLIT_JSON, "r") as f:
+    with open(SPLIT_JSON) as f:
         data = json.load(f)
 
     # Собираем все снимки

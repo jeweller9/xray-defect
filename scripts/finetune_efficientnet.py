@@ -3,22 +3,19 @@ import argparse
 import csv
 import json
 import random
-import time
 from pathlib import Path
-from collections import Counter
 
 import numpy as np
 import torch
 import torch.nn as nn
 from PIL import Image
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
 from sklearn.metrics import accuracy_score, f1_score
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
 
-from src.eval import (
-    CLASSES, CLS_TO_IDX, evaluate, save_report, group_id
-)
+from src.eval import CLS_TO_IDX
 from src.models import build_efficientnet_b0, compute_class_weights, get_device, set_train_mode
+
 
 class RIAWELCDataset(Dataset):
     def __init__(self, items, transform):

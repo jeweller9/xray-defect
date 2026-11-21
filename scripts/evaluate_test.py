@@ -1,15 +1,14 @@
 """Evaluate the best model on the untouched Test split."""
 import json
-import numpy as np
-import torch
-from pathlib import Path
-from PIL import Image
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
-from sklearn.metrics import accuracy_score
 
-from src.eval import CLASSES, CLS_TO_IDX, evaluate, save_report, group_id
+import torch
+from PIL import Image
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
+
+from src.eval import CLS_TO_IDX, evaluate, group_id, save_report
 from src.models import build_efficientnet_b0, get_device
+
 
 class RIAWELCDataset(Dataset):
     def __init__(self, items, transform):

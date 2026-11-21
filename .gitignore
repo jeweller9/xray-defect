@@ -22,7 +22,10 @@ models/
 venv/
 
 # Heavy data and models (tracked by DVC, not Git)
-data/raw/
+data/raw/*
+!data/raw/*.dvc
+!data/raw/*.sha256
+!data/raw/.gitignore
 data/processed/
 data/features/
 models/*.pt

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from pathlib import Path
 
 import numpy as np
 from sklearn.metrics import (
-    accuracy_score, classification_report, confusion_matrix,
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
     precision_recall_fscore_support,
 )
 

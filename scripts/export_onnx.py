@@ -1,6 +1,8 @@
 """Export the best grouped-split model to ONNX."""
 import os
+
 import torch
+
 from src.models import build_efficientnet_b0
 
 CKPT = "models/runs/seed_42/best_model.pt"

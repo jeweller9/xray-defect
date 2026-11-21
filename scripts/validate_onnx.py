@@ -1,16 +1,16 @@
 """Compare PyTorch and ONNX predictions on the Test split."""
 import json
+
 import numpy as np
-import torch
 import onnxruntime as ort
+import torch
 from PIL import Image
-from pathlib import Path
 from sklearn.metrics import accuracy_score
 
-from src.eval import CLASSES, CLS_TO_IDX
-from src.models import get_device
-from src.models import build_efficientnet_b0
+from src.eval import CLS_TO_IDX
+from src.models import build_efficientnet_b0, get_device
 from src.preprocess import get_eval_transforms, preprocess_pil_for_onnx
+
 
 def main():
     device = get_device()
