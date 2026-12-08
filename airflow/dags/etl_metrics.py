@@ -7,7 +7,13 @@ import psycopg2
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://xray:xray@postgres:5432/xray_db")
+# Fail-fast: no default fallback (S6 audit).
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL environment variable is required for ETL. "
+        "Set it in docker-compose.yml for airflow-webserver/scheduler."
+    )
 
 default_args = {
     'owner': 'mlops',
@@ -53,8 +59,8 @@ def run_etl():
                 SELECT created_at, status, confidence, latency_ms, class_name,
                        COUNT(*) OVER (PARTITION BY date_trunc('hour', created_at), class_name) AS class_count
                 FROM predictions
-                WHERE created_at >= date_trunc('hour', NOW() - INTERVAL '24 hours')
-                  AND created_at < date_trunc('hour', NOW()) -- Только закрытые часы
+                WHERE created_at >= NOW() - INTERVAL '24 hours'
+                -- NOTE: current (unclosed) hour included for demo; UPSERT prevents duplicates
             ) sub
             GROUP BY date_trunc('hour', created_at)
             ON CONFLICT (hour) DO UPDATE SET

@@ -1,11 +1,15 @@
 """Celery application configuration using Redis as broker."""
-import os
-
 from celery import Celery
 from celery.signals import worker_ready
 from prometheus_client import start_http_server
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+from src.env import require_env
+
+# Fail-fast: no default fallback (S6 audit).
+REDIS_URL = require_env(
+    "REDIS_URL",
+    purpose="(e.g. redis://:password@host:6379/0)",
+)
 
 celery_app = Celery(
     "xray_defect",
@@ -28,10 +32,6 @@ celery_app.conf.update(
 
 @worker_ready.connect
 def _start_metrics_server(**kwargs):
-    """S7: start Prometheus server on worker startup (not on import).
-
-    Previously this ran at module import, causing API processes (which import
-    celery_app via api.tasks) to also try binding :9091 and crash.
-    """
+    """S7: start Prometheus server on worker startup (not on import)."""
     print("[worker] Starting Prometheus metrics server on :9091")
     start_http_server(9091)

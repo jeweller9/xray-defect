@@ -3,10 +3,17 @@ import os
 from datetime import datetime, timedelta
 
 import psycopg2
+
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://xray:xray@postgres:5432/xray_db")
+# Fail-fast: no default fallback (S6 audit).
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL environment variable is required for cleanup DAG. "
+        "Set it in docker-compose.yml for airflow-webserver/scheduler."
+    )
 RETENTION_DAYS = int(os.getenv("PREDICTIONS_RETENTION_DAYS", "30"))
 
 default_args = {

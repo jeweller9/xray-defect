@@ -1,18 +1,18 @@
 """Database layer for the X-Ray Defect API."""
-import os
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (
-    create_engine, Column, String, Float, Integer, DateTime, JSON, text
+# Fail-fast FIRST: check env before any heavy imports (S6 audit)
+from src.env import require_env
+
+DATABASE_URL = require_env(
+    "DATABASE_URL",
+    purpose="(e.g. postgresql://user:pass@host:5432/db)",
 )
+
+from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, create_engine, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base, sessionmaker
-
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://xray:xray@postgres:5432/xray_db"
-)
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
@@ -36,17 +36,8 @@ class Prediction(Base):
 
 
 def init_db():
-    """Create tables and run idempotent migrations.
-
-    Idempotent by design:
-      - create_all() creates predictions if missing.
-      - ALTER TABLE ... ADD COLUMN IF NOT EXISTS adds A4 column if missing.
-      - CREATE INDEX IF NOT EXISTS adds S11 indexes if missing.
-    """
+    """Create tables and run idempotent migrations (A4, S11)."""
     Base.metadata.create_all(engine)
-
-    # S11 + A4: idempotent migrations applied from app, not from init SQL,
-    # because init SQL runs before the `predictions` table exists.
     with engine.begin() as conn:
         conn.execute(text(
             "ALTER TABLE predictions "

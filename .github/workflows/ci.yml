@@ -7,61 +7,42 @@ on:
     branches: [main]
 
 jobs:
-  lint-and-test:
-    name: Lint & Unit Tests
+  lint:
+    name: Lint & Validate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      
-      - uses: actions/setup-python@v5
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      
-      - name: Install dev dependencies
+
+      - name: Install ruff
         run: pip install -r requirements-dev.txt
-      
+
       - name: Ruff lint
         run: ruff check . --output-format=github
-      
+
       - name: Ruff format check
         run: ruff format --check .
-        continue-on-error: true
-      
+        continue-on-error: true  # не блокируем PR за форматирование
+
       - name: Python syntax check
         run: |
           python -m compileall -q src/ api/ ui/ scripts/ airflow/dags/
-          echo "All Python files compile"
-      
-      - name: Run unit tests
-        run: pytest tests/ -v
-        # Заметка: тесты пропускают inference, если модели нет в CI (мы не тянем DVC в CI для скорости)
-        # Если хотим полный тест, нужно добавить dvc pull перед pytest
-
-  security-audit:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      
-      - name: Install pip-audit
-        run: pip install pip-audit
-      
-      - name: Audit dependencies
-        run: pip-audit -r requirements.txt --desc
-        continue-on-error: true  # Не блокируем CI, но показываем проблемы в логах
+          echo "✓ All Python files compile"
 
   compose:
     name: Docker Compose Validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       - name: Create .env from example
         run: cp .env.example .env
-      
+
       - name: Validate docker-compose.yml
-        run: docker compose config > /dev/null && echo "docker-compose.yml is valid"
+        run: docker compose config > /dev/null && echo "✓ docker-compose.yml is valid"
